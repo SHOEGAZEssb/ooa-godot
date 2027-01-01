@@ -10,13 +10,14 @@ internal sealed class PartOrbDatabase
         static root => new Lazy<PartOrbDatabase>(() => new PartOrbDatabase(root))).Value;
 
     private readonly int[] _lockouts = new int[32];
-    private (int Speed, int Right, int Left)? _movement;
+    private Dictionary<int, MovingOrbMotion>? _movement;
     private DungeonInteractionVisual? _visual;
     internal DungeonInteractionVisual Visual => _visual ??= LoadVisual();
-    internal int Speed => Movement.Speed;
-    internal int Right => Movement.Right;
-    internal int Left => Movement.Left;
-    private (int Speed, int Right, int Left) Movement => _movement ??= LoadMovement();
+    internal int Speed => Movement(0).Speed;
+    internal int Right => Movement(0).Right;
+    internal int Left => Movement(0).Left;
+    internal MovingOrbMotion Movement(int subid) => (_movement ??= LoadMovement()).TryGetValue(subid, out var motion)
+        ? motion : throw new InvalidOperationException($"PART_MOVING_ORB $0b: unsupported subid {subid:x2}.");
     internal byte BackgroundTile { get; }
     internal byte TileCollision { get; }
     internal int SubidMask { get; }
@@ -46,13 +47,18 @@ internal sealed class PartOrbDatabase
         SubidMask = init.HexByte(3); RadiusY = init.HexByte(4); RadiusX = init.HexByte(5);
     }
     internal int HitLockout(int collision) => collision is >= 0 and < 32 ? _lockouts[collision] : -1;
-    private (int, int, int) LoadMovement()
+    private Dictionary<int, MovingOrbMotion> LoadMovement()
     {
-        var script = GeneratedTable.Load(AssetRoot + "objects/moving_orb_script.tsv",
+        var table = GeneratedTable.Load(AssetRoot + "objects/moving_orb_script.tsv",
             new GeneratedTableSchema("moving orb script", GeneratedTableKeySemantics.Unique,
-                ["subid", "speed", "initial-direction", "right", "left", "source"], ["subid"], headerRequired: true)).SingleRow();
-        if (script.HexByte(0) != 0 || script.HexByte(2) != 0) throw script.Invalid(0, "orb script00/DIR_UP");
-        return (script.HexByte(1), script.HexByte(3), script.HexByte(4));
+                ["subid", "speed", "initial-direction", "right", "left", "wait", "source"], ["subid"], headerRequired: true));
+        var result = new Dictionary<int, MovingOrbMotion>();
+        foreach (var row in table.Rows)
+        {
+            if (row.HexByte(2) != 0) throw row.Invalid(2, "DIR_UP");
+            result.Add(row.HexByte(0), new(row.HexByte(1), row.HexByte(3), row.HexByte(4), row.HexByte(5)));
+        }
+        return result;
     }
     private DungeonInteractionVisual LoadVisual()
     {
@@ -68,3 +74,5 @@ internal sealed class PartOrbDatabase
         return new(AssetRoot,"orb",[row.RequiredString(0)],row.UnsignedDecimal(1),row.UnsignedDecimal(2),row.Boolean01(3),[row.Base64Utf8(4)]);
     }
 }
+
+internal readonly record struct MovingOrbMotion(int Speed, int Right, int Left, int Wait);

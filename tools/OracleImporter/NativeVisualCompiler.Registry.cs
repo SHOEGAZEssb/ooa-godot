@@ -125,7 +125,7 @@ internal static partial class NativeIndexCompiler
         {
             Register(0x09, "octorok", 0x00, 0x01, 0x02, 0x03);
             Register(0x0c, "arrow-moblin", 0x00, 0x01, 0x02);
-            Register(0x0e, "blade-trap", 0x00, 0x01, 0x02, 0x03, 0x05);
+            Register(0x0e, "blade-trap", 0x00, 0x01, 0x02, 0x03, 0x04, 0x05);
             Register(0x0f, "rolling-spike-trap", 0x01, 0x03);
             Register(0x10, "rope", 0x00, 0x01, 0x02, 0x03);
             Register(0x1e, "piranha");
@@ -137,6 +137,7 @@ internal static partial class NativeIndexCompiler
             Register(0x30, "tektite", 0x00, 0x01);
             Register(0x31, "stalfos", 0x00, 0x02, 0x03);
             Register(0x40, "wizzrobe", 0x00, 0x01);
+            Register(0x48, "sword-enemy", 0x00, 0x01);
             Register(0x49, "sword-enemy");
             Register(0x37, "butterfly");
             Register(0x51, "-");
@@ -151,11 +152,14 @@ internal static partial class NativeIndexCompiler
             Register(0x15, "bubble");
             Register(0x1c, "iron-mask", 0x00, 0x01);
             Register(0x21, "arrow-darknut", 0x00, 0x01);
-            Register(0x1d, "armos-puzzle", 0x01);
+            Register(0x1d, "armos-puzzle", 0x00, 0x01);
             Register(0x3c, "magunesu");
             Register(0x5c, "wall-flame-shooter", 0x00, 0x01);
             Register(0x74, "syger");
+            Register(0x75, "vire");
             Register(0x7c, "digdogger");
+            Register(0x7d, "manhandla");
+            Register(0x4b, "ball-chain-soldier");
             Register(0x7b, "gohma");
             Register(0x78, "aquamentus", 0x00, 0x01, 0x02, 0x03);
             Register(0x79, "dodongo");

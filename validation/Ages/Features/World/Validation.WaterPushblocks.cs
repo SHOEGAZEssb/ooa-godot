@@ -190,8 +190,8 @@ public sealed partial class ValidationRoot
                         int offset = fromPuddle ? 0xf9 * 8 + quarters[quarter] : tile1 * 8 + quarter;
                         int x = (position & 15) * 2 + quarter % 2;
                         int y = (position >> 4) * 2 + quarter / 2;
-                        FailIf(_currentRoom.GetBackgroundSubtileForValidation(x, y) != mappings[offset] ||
-                            _currentRoom.GetBackgroundAttributeForValidation(x, y) != mappings[offset + 4],
+                        FailIf(_currentRoom.GetBackgroundSubtile(x, y) != mappings[offset] ||
+                            _currentRoom.GetBackgroundAttribute(x, y) != mappings[offset + 4],
                             $"$9e:${subid:x2} interleaved ${position:x2} quarter {quarter} differs from source type ${(reverse ? 1 : 3):x2}.");
                     }
                     FailIf(_currentRoom.GetTerrainInfo(Point(position)).Collision != priorCollision,

@@ -21,10 +21,10 @@ internal sealed class PlacedPartDatabase
                 ["id"], headerRequired: true)).Rows)
         {
             int id = row.HexByte(0);
-            if (id != PartId.FallingFire && (seasons ? id is not (0x24 or 0x26) : id != PartId.SmallFairy))
+            if (id != PartId.FallingFire && (seasons ? id is not (0x24 or 0x26 or 0x2c) : id != PartId.SmallFairy))
                 throw row.Invalid(0, "a supported placed PART");
             string[] animations = Encoding.UTF8.GetString(Convert.FromBase64String(row.RequiredString(11))).Split('\n');
-            if (animations.Length != (seasons ? 1 : 2)) throw row.Invalid(11, "the native PART animation count");
+            if (animations.Length != (id == 0x2c ? 4 : seasons ? 1 : 2)) throw row.Invalid(11, "the native PART animation count");
             _definitions.Add(id, new(new(AssetRoot, $"part-{id:x2}", [row.RequiredString(1)], row.Decimal(2), row.Decimal(3),
                 row.Boolean01(4), animations), row.Decimal(5), row.Decimal(6), row.Decimal(7), row.Decimal(8), row.HexByte(9),
                 row.Boolean01(10)));
@@ -42,6 +42,8 @@ internal sealed class PlacedPartDatabase
             }
             Require("fire-intervals", 4);
             Require("flame-radii", 3);
+            Require("cannon-arrow-rules", 6);
+            Require("cannon-arrow-offsets", 8);
             return;
         }
         if (_definitions.Count != 2 || _tables.Count != 7)

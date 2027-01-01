@@ -187,7 +187,7 @@ public partial class ValidationRoot
                 FailIf(puffs.Length!=free ||
                     !puffs.Select(p=>p.Position).SequenceEqual(Enumerable.Range(0,free).Select(i=>new Vector2(0x60+i*0x10,0x20))) ||
                     puffs.Any(p=>p.ElapsedUpdates!=0 || p.Visible) ||
-                    entrance.Phase!=1 || _currentRoom.GetBackgroundSubtileForValidation(12,3)!=0x4d ||
+                    entrance.Phase!=1 || _currentRoom.GetBackgroundSubtile(12,3)!=0x4d ||
                     _sound.PlayRequestsFor(SoundId.SndDoorClose)!=1,
                     $"Crown opening helper lost ordered partial allocation or non-allocation effects with {free} slots free.");
                 Step(20);

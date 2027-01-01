@@ -27,7 +27,8 @@ internal sealed partial class NativeRomAssets
         Table("objects/rupee_rooms", rows.ToString());
 
         rows.Clear().Append("# room\tceiling-masks\tsource\n");
-        foreach (string label in new[] { "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43" })
+        foreach (string label in new[] { "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43",
+            "trampoline_group4Roomb4", "trampoline_group4Roomc1", "trampoline_group4Roomc2", "trampoline_group4Roomd3" })
         {
             var masks = Enumerable.Range(0, 11).Select(y => Word(_symbols[label] + y * 2));
             rows.Append($"{label[^2..]}\t{string.Join(',', masks)}\t{label}\n");
@@ -70,6 +71,18 @@ internal sealed partial class NativeRomAssets
             throw new System.IO.InvalidDataException("interactionCode92@state0: expected jewel Y write.");
         rows.Append($"interactionCode92@state0\t{Operand("interactionCode92@state0", 17)}\n");
         Table("objects/jewel_gate", rows.ToString());
+        rows.Clear().Append("# label\tvalues\n");
+        Range("enemyCode7d@table_7828", 6);
+        Range("enemyCode7d@subid1@table_78f6", 8);
+        Range("enemyCode7d@subid2@table_79d9", 4);
+        Range("table_7afe", 30);
+        Table("objects/manhandla", rows.ToString());
+        rows.Clear().Append("# delay\tposition\n");
+        byte[] floorTrap = Bytes("partCode0a@subid4@crackedTileTable", 67);
+        if (floorTrap[^1] != 0) throw new System.IO.InvalidDataException("Ancient Ruins floor trap missing terminator.");
+        for (int i = 0; i < floorTrap.Length - 1; i += 2)
+            rows.Append($"{floorTrap[i]}\t{floorTrap[i + 1]:x2}\n");
+        Table("objects/ancient_ruins_floortrap", rows.ToString());
         rows.Clear().Append("# label\tvalues\n");
         Range("table_5053", 24);
         Range("table_50cb", 4);

@@ -507,6 +507,12 @@ public partial class Player
 		_sideScrollSquishPending = true;
 	}
 
+	internal void RequestLethalWallSquish(bool vertical)
+	{
+		_inventory.RuntimeState.SetField("wLinkForceState", 0x11);
+		_inventory.RuntimeState.SetField("wcc50", (byte)(vertical ? 0x81 : 0x80));
+	}
+
 	private void AdvanceSideScrollSquish()
 	{
 		if (_sideScrollSquishPending)
@@ -536,6 +542,11 @@ public partial class Player
 		}
 		squish.Advance(_world.FrameCounter);
 		Visible = squish.Visible;
+		if (squish.Finished && squish.Fatal)
+		{
+			_squishAnimation = null;
+			_deathPending = true;
+		}
 		QueueRedraw();
 	}
 

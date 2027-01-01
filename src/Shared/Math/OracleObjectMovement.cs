@@ -144,6 +144,10 @@ internal sealed class OracleObjectMovement
             OracleObjectPosition.HighByte(target.Y),
             OracleObjectPosition.HighByte(target.X));
 
+    internal int RelativeAngle(Vector2 origin, Vector2 target, out bool lookupIndexZero) =>
+        RelativeAngle(OracleObjectPosition.HighByte(origin.Y), OracleObjectPosition.HighByte(origin.X),
+            OracleObjectPosition.HighByte(target.Y), OracleObjectPosition.HighByte(target.X), out lookupIndexZero);
+
     /// <summary>
     /// Adding eight before each subtraction moves objectGetRelativeAngleWithTempVars' unsigned wrap
     /// boundary to $f8.
@@ -152,7 +156,9 @@ internal sealed class OracleObjectMovement
         byte originY,
         byte originX,
         byte targetY,
-        byte targetX)
+        byte targetX) => RelativeAngle(originY, originX, targetY, targetX, out _);
+
+    private int RelativeAngle(byte originY, byte originX, byte targetY, byte targetX, out bool lookupIndexZero)
     {
         int octant = 0;
         int yMagnitude = WrappedMagnitude(originY, targetY, 0x04, ref octant);
@@ -175,7 +181,11 @@ internal sealed class OracleObjectMovement
             band++;
             accumulated = (accumulated + threshold) & 0xff;
         }
-        return _relativeAngles[octant * BandsPerOctant + band];
+        int index = octant * BandsPerOctant + band;
+        // The native routine's final ADD B publishes Z from the table
+        // index, not from the subsequently loaded angle.
+        lookupIndexZero = index == 0;
+        return _relativeAngles[index];
     }
 
     private static int WrappedMagnitude(

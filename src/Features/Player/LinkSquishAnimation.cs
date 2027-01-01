@@ -3,7 +3,7 @@ namespace Oracles;
 
 // LINK_STATE_SQUISHED's animation and visible-update countdown. Link owns
 // request consumption, item cancellation, collision state and respawn.
-internal sealed class LinkSquishAnimation(bool vertical, string assetRoot)
+internal sealed class LinkSquishAnimation(bool vertical, string assetRoot, bool fatal = false)
 {
     private readonly IReadOnlyList<LinkSquishFrame> _frames = LinkSquishDatabase.For(assetRoot).Frames(vertical);
     internal int State { get; private set; }
@@ -12,6 +12,7 @@ internal sealed class LinkSquishAnimation(bool vertical, string assetRoot)
     internal int FlickerCounter { get; private set; }
     internal bool Visible { get; private set; } = true;
     internal bool Finished { get; private set; }
+    internal bool Fatal { get; } = fatal;
     internal LinkSquishFrame Current => _frames[Frame];
     internal void Advance(int frameCounter)
     {

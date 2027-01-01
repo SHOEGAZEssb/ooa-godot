@@ -38,8 +38,8 @@ internal sealed class TileQueueRom
             for (int q = 0; q < 4; q++)
             {
                 int sx = x * 2 + q % 2, sy = y * 2 + q / 2;
-                Bank(3, 0xd800 + sy * 32 + sx, room.GetBackgroundSubtileForValidation(sx, sy));
-                Bank(3, 0xdc00 + sy * 32 + sx, room.GetBackgroundAttributeForValidation(sx, sy));
+                Bank(3, 0xd800 + sy * 32 + sx, room.GetBackgroundSubtile(sx, sy));
+                Bank(3, 0xdc00 + sy * 32 + sx, room.GetBackgroundAttribute(sx, sy));
             }
         }
     }

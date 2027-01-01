@@ -34,6 +34,11 @@ internal sealed partial class NativeRomAssets
             }
             ArrayData("fire-intervals", "object_code/common/parts/fallingFire.s", "table_554f", 4);
             ArrayData("flame-radii", "object_code/seasons/parts/wallFlameShooterFlames.s", "partCode26@table_66d2", 3);
+            const string cannon = "object_code/seasons/parts/arrowShooter.s";
+            ArrayData("cannon-arrow-offsets", cannon, "table_6669", 8);
+            Row("cannon-arrow-rules", cannon + ":partCode2c+label_10_270;code/bank0.s:objectMakeTileSolid",
+                [Operand("partCode2c", 0x1b), Operand("label_10_270", 0x03), Operand("label_10_270", 0x0d),
+                 Operand("label_10_270", 0x1c), Operand("label_10_270", 0x1e), Operand("objectMakeTileSolid", 4)]);
             Table("objects/placed_part_tables", rows.ToString());
             return;
         }

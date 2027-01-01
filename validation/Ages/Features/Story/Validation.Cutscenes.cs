@@ -1574,8 +1574,8 @@ public sealed partial class ValidationRoot
             int y = 4 + index / 6;
             return new[]
             {
-                _currentRoom.GetBackgroundSubtileForValidation(x, y),
-                _currentRoom.GetBackgroundAttributeForValidation(x, y)
+                _currentRoom.GetBackgroundSubtile(x, y),
+                _currentRoom.GetBackgroundAttribute(x, y)
             };
         }).ToArray();
         byte[] originalStoneBackground = StoneBackground();

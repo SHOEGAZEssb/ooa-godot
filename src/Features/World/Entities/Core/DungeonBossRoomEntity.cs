@@ -15,7 +15,7 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
 {
     protected RoomEntityManager World { get; } = world;
     private int _swordCollision = ItemCollisionType.L1Sword;
-    public bool MeleeReportsContact { get; private set; }
+    public bool MeleeReportsContact { get; protected set; }
     public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
         _swordCollision = itemCollisionType ?? SwordCollision.Type(state, level);
 

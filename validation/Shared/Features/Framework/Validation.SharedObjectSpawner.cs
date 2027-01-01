@@ -124,11 +124,12 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 182 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 58 ||
+            FailIf(native.Length != 185 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 54 ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Syger) is not { Handler: EnemyHandlerKind.Syger, CollisionMode: 0xc4, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Digdogger) is not { Handler: EnemyHandlerKind.Digdogger, CollisionMode: 0x8a, SupportsStandaloneConstruction: false } ||
+                native.Single(entry => entry.Id == SeasonsEnemyId.Manhandla) is not { Handler: EnemyHandlerKind.Manhandla, CollisionMode: 0xe1, SupportsStandaloneConstruction: false } ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Magunesu) is not { Handler: EnemyHandlerKind.Magunesu, CollisionMode: 0x9e, SupportsStandaloneConstruction: true } ||
-                native.Single(entry => entry.Id == EnemyId.Armos) is not { SubId: 1, Handler: EnemyHandlerKind.ArmosPuzzle, SupportsStandaloneConstruction: false } ||
+                native.Where(entry => entry.Id == EnemyId.Armos).Count() != 2 || native.Where(entry => entry.Id == EnemyId.Armos).Any(entry => entry.SubId is not (0 or 1) || entry.Handler != EnemyHandlerKind.ArmosPuzzle || entry.SupportsStandaloneConstruction) ||
                 native.Single(entry => entry.Id == 0x33) is not { SubId: 0, Handler: EnemyHandlerKind.BabyCucco,
                     CollisionMode: 0, SupportsOrderedConstruction: true, SupportsCombatSource: false, SupportsStandaloneConstruction: false } ||
                 catalog.Enemies.Single(entry => entry.Id == 0x33 && entry.SubId == 0).Supported ||

@@ -436,3 +436,5 @@ preview/gfx_titlescreen_4.png	gfx_compressible/common/gfx_titlescreen_4.png
 preview/map_din_dance_cutscene.bin	gfx_compressible/seasons/map_din_dance_cutscene.bin
 preview/map_titlescreen.bin	gfx_compressible/seasons/map_titlescreen.bin
 preview/spr_din_dance_cutscene.png	gfx_compressible/seasons/spr_din_dance_cutscene.png
+gfx/spr_manhandla_1.png	gfx_compressible/seasons/spr_manhandla_1.png
+gfx/spr_manhandla_2.png	gfx_compressible/seasons/spr_manhandla_2.png

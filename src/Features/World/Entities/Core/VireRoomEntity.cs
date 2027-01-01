@@ -11,7 +11,7 @@ internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment wor
         IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, IRoomEntity
 {
     private VireBehaviorProfile? _dataSourceCache;
-    private VireBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Vire;
+    private VireBehaviorProfile _data => _dataSourceCache ??= VireData.For(AssetRoot).Vire;
     private bool _outcomeTaken;
     private int _swordCollision = ItemCollisionType.L1Sword;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;

@@ -501,6 +501,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: InteractionId.ShopItem, SubId: ShopRules.Hearts or ShopRules.Shield or ShopRules.Bombs } =>
             static (factory, row, room) => new HoronShopItem(factory.Session, factory.TalkNpcs, row, room,
                 factory._shopDigits ??= new(() => ShopItem.BuildPriceDigitTextures(room))),
+        { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsTarmRuinsPuzzle.Stairs or SeasonsTarmRuinsPuzzle.SeasonalWall or
+            SeasonsTarmRuinsPuzzle.EscapedLostWoods or SeasonsTarmRuinsPuzzle.FlowerPath } =>
+            static (factory, row, room) => new SeasonsTarmRuinsPuzzle(factory.Session, row, room),
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: 0x13 } =>
             static (factory, row, room) => new NativeStateZeroInteractionRoomEntity(NpcCharacter.CreateLogicOnly(room, row),
                 factory.Session.Memory, factory.Session.Link, () =>
@@ -702,7 +705,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
             { Id: 0x7c, SubId: 0 } => new TrampolineRoomEntity(source, room, session,
                 _trampoline ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "trampoline")),
-            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is >= 1 and <= 5 => new DungeonEssence(
+            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is >= 1 and <= 6 => new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
@@ -768,6 +771,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
+        if (source.Id == CannonArrowShooterRoomEntity.PartId)
+            return new CannonArrowShooterRoomEntity(owner, room, source);
         if (source.Id is PartId.FallingFire or DungeonFire.DragonHead)
         {
             Vector2 origin = new((source.PackedPosition & 15) * 16 + 8, (source.PackedPosition & 0xf0) + 8);
@@ -883,10 +888,11 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 new(source, owner, room, DancingDragon.Rollers[source.SubId]), source, handler.CombatSource(source, killableIndex), owner),
             EnemyHandlerKind.Agunima => AgunimaCharacter.Spawner(session, owner, DancingDragon, () => _torches,
                 handler.CombatSource(source, killableIndex)),
-            EnemyHandlerKind.ArmosPuzzle => new ArmosSpawnerRoomEntity(room, source.Y, source.X, owner.Random, owner.CanAllocateEnemies, blue: true),
+            EnemyHandlerKind.ArmosPuzzle => new ArmosSpawnerRoomEntity(room, source.Y, source.X, owner.Random, owner.CanAllocateEnemies, blue: source.SubId == 1),
             EnemyHandlerKind.Magunesu => MagunesuCharacter.Create(owner, room, position, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Syger => SygerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Digdogger => DigdoggerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
+            EnemyHandlerKind.Manhandla => ManhandlaCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Gohma => GohmaCharacter.Spawner(position, owner, room, DancingDragon,
                 handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Mothula => new MothulaRoomEntity(new(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id),

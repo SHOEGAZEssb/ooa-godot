@@ -164,8 +164,8 @@ public sealed partial class ValidationRoot
             {
                 int col = position % stride + x, row = (position / stride + y - rom[0xcd08] / 8) & (stride - 1);
                 int index = command + y * rowBytes + x;
-                FailIf(room.GetBackgroundSubtileForValidation(col, row) != rom[index + tileStart] ||
-                    room.GetBackgroundAttributeForValidation(col, row) != rom[index + attributeStart],
+                FailIf(room.GetBackgroundSubtile(col, row) != rom[index + tileStart] ||
+                    room.GetBackgroundAttribute(col, row) != rom[index + attributeStart],
                     $"Floodgate update {update}: background tile or attributes differ at ({col},{row}).");
             }
         }

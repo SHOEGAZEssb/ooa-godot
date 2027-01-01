@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>ENEMY_BLADE_TRAP $0e:$00-$03/$05: red, center-limited blue/gold, clockwise and unlimited green.</summary>
+/// <summary>ENEMY_BLADE_TRAP $0e:$00-$05: red, center-limited blue/gold, opposing circular and unlimited green.</summary>
 internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
 {
     int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending ? 0 : null;
@@ -21,8 +21,8 @@ internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random, Action<int> sound)
     {
-        if (record is not { Id: EnemyId.BladeTrap, SubId: 0 or 1 or 2 or 3 or 5 })
-            throw new ArgumentException("Blade trap requires imported $0e:$00-$03/$05.", nameof(record));
+        if (record is not { Id: EnemyId.BladeTrap, SubId: 0 or 1 or 2 or 3 or 4 or 5 })
+            throw new ArgumentException("Blade trap requires imported $0e:$00-$05.", nameof(record));
         Record = record;
         _room = room;
         _random = random;
@@ -44,7 +44,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
         // cooldown states. It never calls the common hazard handler.
         AdvanceAnimation();
         if (Record.SubId == 0) { UpdateRed(target); return; }
-        if (Record.SubId == 3)
+        if (Record.SubId is 3 or 4)
         {
             // bladeTrap_initCircular packs the center into Y and radius into X.
             if (State == BladeTrapState.Uninitialized)
@@ -56,7 +56,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
                 State = BladeTrapState.Waiting;
                 Visible = true;
             }
-            else if ((frameCounter & 1) == 0) Angle = (Angle + 1) & 0x1f;
+            else if ((frameCounter & 1) == 0) Angle = (Angle + (Record.SubId == 3 ? 1 : -1)) & 0x1f;
             Position = _center + MovementCircleArcOffset(_radius, Angle) + (Position - Position.Floor());
             return;
         }

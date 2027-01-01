@@ -35,9 +35,9 @@ public partial class ValidationRoot
                     for (int subtile = 0; subtile < 4; subtile++)
                     {
                         int x = (packed&15)*2+(subtile&1), y = (packed>>4)*2+(subtile>>1);
-                        FailIf(_currentRoom.GetBackgroundSubtileForValidation(x,y) != rom.BackgroundTile(x,y) ||
-                            _currentRoom.GetBackgroundAttributeForValidation(x,y) != rom.BackgroundAttribute(x,y),
-                            $"Toggle update{update}, queue={queued}, cell${packed:x2}: displayed tile/attribute runtime={_currentRoom.GetBackgroundSubtileForValidation(x,y):x2}/{_currentRoom.GetBackgroundAttributeForValidation(x,y):x2}, ROM={rom.BackgroundTile(x,y):x2}/{rom.BackgroundAttribute(x,y):x2}.");
+                        FailIf(_currentRoom.GetBackgroundSubtile(x,y) != rom.BackgroundTile(x,y) ||
+                            _currentRoom.GetBackgroundAttribute(x,y) != rom.BackgroundAttribute(x,y),
+                            $"Toggle update{update}, queue={queued}, cell${packed:x2}: displayed tile/attribute runtime={_currentRoom.GetBackgroundSubtile(x,y):x2}/{_currentRoom.GetBackgroundAttribute(x,y):x2}, ROM={rom.BackgroundTile(x,y):x2}/{rom.BackgroundAttribute(x,y):x2}.");
                     }
                 FailIf(toggle.Active != (rom[0xc2ef] == 2) || toggle.Active &&
                     (toggle.State != rom[0xcc03] || toggle.State > 0 && toggle.Counter != rom[0xcbb4]) ||

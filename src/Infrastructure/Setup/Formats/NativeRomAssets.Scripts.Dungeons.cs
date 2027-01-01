@@ -26,13 +26,27 @@ internal sealed partial class NativeRomAssets
             var labels = _symbols.Files["dungeon-handler-names"].ToDictionary(b => b.Lines[0] & BankMask, b => b.Label);
             int dispatch = _symbols["interactionCode20@scriptTable"];
             var rows = new StringBuilder("# dungeon\tsubid\thandler\tscript\n");
-            for (int dungeon = 0; dungeon <= 5; dungeon++)
+            for (int dungeon = 0; dungeon <= 6; dungeon++)
             {
                 int start = Pointer(dispatch, dungeon), end = Pointer(dispatch, dungeon + 1);
                 for (int p = start; p < end; p += 2)
                     rows.Append($"{dungeon:x2}\t{(p - start) / 2:x2}\t{labels[Word(p) & BankMask]}\n");
             }
             Table("objects/dungeon_script_dispatch", rows.ToString());
+            int table = _symbols["orbMovementScript"];
+            var movement = new StringBuilder("# subid\tspeed\tinitial-direction\tright\tleft\twait\tsource\n");
+            for (int subid = 0; subid <= 10; subid++)
+            {
+                int script = Pointer(table, subid);
+                bool waits = _rom[script + 4] == 5;
+                int left = script + (waits ? 6 : 4), end = left + (waits ? 4 : 2);
+                if (_rom[script + 2] != 2 || _rom[left] != 4 || _rom[end] != 0 ||
+                    waits && (_rom[left + 2] != 5 || _rom[left + 3] != _rom[script + 5]) ||
+                    Word(end + 1) != ((script + 2) & BankMask) + 0x4000)
+                    throw new InvalidDataException($"Unsupported moving orb script {subid:x2}.");
+                movement.Append($"{subid:x2}\t{HexFields(script, 2)}\t{_rom[script + 3]:x2}\t{_rom[left + 1]:x2}\t{(waits ? _rom[script + 5] : 0):x2}\tdata/seasons/orbMovementScript.s:subid{subid:x2}\n");
+            }
+            Table("objects/moving_orb_script", movement.ToString());
             return;
         }
 
@@ -62,8 +76,8 @@ internal sealed partial class NativeRomAssets
 
         const string src = "scripts/ages/dungeonScripts.s:";
         int orb = _symbols["orbMovementScript@subid00"];
-        Table("objects/moving_orb_script", "# subid\tspeed\tinitial-direction\tright\tleft\tsource\n" +
-            $"00\t{HexFields(orb, 2)}\t{_rom[orb + 3]:x2}\t{_rom[orb + 5]:x2}\tdata/ages/orbMovementScript.s:@subid00\n");
+        Table("objects/moving_orb_script", "# subid\tspeed\tinitial-direction\tright\tleft\twait\tsource\n" +
+            $"00\t{HexFields(orb, 2)}\t{_rom[orb + 3]:x2}\t{_rom[orb + 5]:x2}\t00\tdata/ages/orbMovementScript.s:@subid00\n");
         const string crown = "crownDungeonScript_spawnChestWhen3TriggersActive";
         int wait = DelayFrames[_rom[_symbols["spawnChestAfterPuff"] + 3] - 0xf0];
         Table("objects/crown_trigger_chest_script", "# subid\ttrigger-value\twait\tsource\n" +

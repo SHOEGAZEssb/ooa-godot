@@ -761,10 +761,10 @@ public sealed partial class ValidationRoot
         for (int x = 0; x < 6; x++)
         {
             byte actual =
-                _currentRoom.GetBackgroundSubtileForValidation(8 + x, y);
+                _currentRoom.GetBackgroundSubtile(8 + x, y);
             byte expected = map.TileIds[index++];
             byte attribute =
-                _currentRoom.GetBackgroundAttributeForValidation(8 + x, y);
+                _currentRoom.GetBackgroundAttribute(8 + x, y);
             FailIf(
                 actual != expected ||
                 attribute != expectedAttributes[index - 1],
@@ -783,7 +783,7 @@ public sealed partial class ValidationRoot
         for (int x = 0; x < 6; x++)
         {
             attributes[index++] =
-                _currentRoom.GetBackgroundAttributeForValidation(8 + x, y);
+                _currentRoom.GetBackgroundAttribute(8 + x, y);
         }
         return attributes;
     }

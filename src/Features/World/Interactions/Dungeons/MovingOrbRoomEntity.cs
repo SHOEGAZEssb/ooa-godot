@@ -18,6 +18,9 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     private readonly Action<int> _sound;
     private readonly int _mask;
     private readonly int _switchSound;
+    private readonly MovingOrbMotion _motion;
+    private int _wait;
+    private bool _right = true;
     private readonly EnemyAnimationPlayer _animation;
     private bool _pending;
     private bool _collisionEnabled = true;
@@ -26,6 +29,7 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     public bool MeleeReportsContact => false;
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
+    internal int SourceSubId { get; }
     internal int State { get; private set; }
     internal int Palette { get; private set; }
     // fixed source draw bucket; scroll rejection clears the same local visibility.
@@ -38,8 +42,10 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
         OracleRuntimeState runtime, Action<int> sound, int switchSound)
     {
         AssetRoot = visual.AssetRoot;
-        if (record.Id != PartId.MovingOrb || record.SubId != 0 || record.Var03 == 0)
+        if (record.Id != PartId.MovingOrb || record.Var03 == 0)
             throw new InvalidOperationException($"Unsupported moving orb at {record.Source}.");
+        SourceSubId = record.SubId;
+        _motion = _data.Movement(SourceSubId);
         Position = record.Position; _mask = record.Var03; _runtime = runtime; _sound = sound; _switchSound = switchSound;
         Name = "MovingOrb"; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         _animation = visual.CreateAnimationPlayer(this, 0, paletteVariants: [1, 2]); Visible = false;
@@ -66,16 +72,25 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
                 (byte)(_runtime.ReadField("wToggleBlocksState") ^ _mask));
             Palette = Palette == 1 ? 2 : 1; _sound(_switchSound);
         }
-        int target = State == 9 ? _data.Right : _data.Left;
-        int high = OracleObjectPosition.HighByte(Position.X);
-        if (State == 9 ? high < target : high > target)
+        if (State == 12)
         {
-            Position = NativeObjectMovement.ApplySpeed(_runtime, OracleObjectPosition.FromPixels(Position), _data.Speed, State == 9 ? ObjectAngle.Right : ObjectAngle.Left).PrecisePosition;
+            if (--_wait == 0) State = _right ? 9 : 11;
+            QueueRedraw();
+            return;
         }
+        int target = _right ? _motion.Right : _motion.Left;
+        int high = OracleObjectPosition.HighByte(Position.X);
+        if (_right ? high < target : high > target)
+            Position = NativeObjectMovement.ApplySpeed(_runtime, OracleObjectPosition.FromPixels(Position),
+                _motion.Speed, _right ? ObjectAngle.Right : ObjectAngle.Left).PrecisePosition;
         else
         {
-            Position = new Vector2(target + Position.X - Mathf.Floor(Position.X), Position.Y);
-            State = State == 9 ? 11 : 9;
+            // movingOrb.s copies the target into xh on a leftward boundary,
+            // but retains the actual xh on a rightward boundary.
+            if (!_right) Position = new Vector2(target + Position.X - Mathf.Floor(Position.X), Position.Y);
+            _right = !_right;
+            _wait = _motion.Wait;
+            State = _wait == 0 ? (_right ? 9 : 11) : 12;
         }
         QueueRedraw();
     }

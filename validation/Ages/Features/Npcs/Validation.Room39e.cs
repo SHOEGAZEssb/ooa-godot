@@ -409,8 +409,8 @@ public sealed partial class ValidationRoot
         for (int x = left; x < left + 2; x++)
         {
             values[index++] = attributes
-                ? room.GetBackgroundAttributeForValidation(x, y)
-                : room.GetBackgroundSubtileForValidation(x, y);
+                ? room.GetBackgroundAttribute(x, y)
+                : room.GetBackgroundSubtile(x, y);
         }
         return values;
     }

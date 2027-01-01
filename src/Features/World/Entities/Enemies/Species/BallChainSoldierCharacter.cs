@@ -7,7 +7,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
 
-    private readonly BallChainBehaviorProfile _data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).BallChain;
+    private BallChainBehaviorProfile _data = null!;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
     private bool _hitPending;
@@ -34,6 +34,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
             throw new NotSupportedException("ballAndChainSoldier.s: handler requires ENEMY $4b:$00.");
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true);
         Record = definition;
+        _data = BallChainData.For(definition.AssetRoot);
         _initialHealth = definition.Health;
         _random = random;
         _movement = new(this, room);
@@ -41,7 +42,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
         Visible = false;
     }
 
-    internal void UpdateFrame(Vector2 linkPosition, Vector2 enemyTarget, int freeEnemySlots, Action spawnWeapon)
+    internal void UpdateFrame(Vector2 linkPosition, Vector2 enemyTarget, int freeEnemySlots, Action spawnWeapon, Player? magneticTarget = null)
     {
         if (IsDead) return;
         try
@@ -64,7 +65,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
             bool recoil = (KnockbackCounter & 0x7f) != 0;
             if (State != 0 && !justHit && !recoil && Health == 0) { Finish(); return; }
             if (State != 0 && !justHit && recoil) KnockbackCounter--;
-            if (ContinueHazard() || CheckHazards()) return;
+            if (ContinueHazard() || !ApplyMagneticPull(magneticTarget) && CheckHazards()) return;
             switch (State)
             {
                 case 0:

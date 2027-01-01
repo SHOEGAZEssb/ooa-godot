@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                     byte expected = original[tile * 8 + 4 + quarter];
                     if (recolor && tile >= 0x40 && tile < 0x80 && (expected & 7) == 6)
                         expected &= 0xf8;
-                    FailIf(room.GetBackgroundAttributeForValidation(quarter % 2, quarter / 2) != expected,
+                    FailIf(room.GetBackgroundAttribute(quarter % 2, quarter / 2) != expected,
                         $"Cliff palette boundary/cache changed in room {group:x1}:{roomId:x2}, tile ${tile:x2}.");
                 }
             }

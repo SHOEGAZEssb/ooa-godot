@@ -76,6 +76,14 @@ internal sealed partial class NativeRomAssets
             for (int x = 0; x < 3; x++)
                 Tile(0, room, 0, room, mask, _rom[p + 18] + x, bottom, 0);
         }
+        // Tarm Ruins: the winter statue path is selected by independent room bits.
+        label = prefix + "0Map42";
+        p = _symbols[label];
+        Tile(0, 0x42, 0, 0x42, 0, _rom[p + 0x01], _rom[p + 0x04], 1);
+        Tile(0, 0x42, 0, 0x42, _rom[p + 0x09], _rom[p + 0x0d], _rom[p + 0x10], 1);
+        Tile(0, 0x42, 0, 0x42, _rom[p + 0x09], _rom[p + 0x14], _rom[p + 0x17], 0);
+        Tile(0, 0x42, 0, 0x42, _rom[p + 0x1c], _rom[p + 0x20], _rom[p + 0x23], 1);
+        Tile(0, 0x42, 0, 0x42, _rom[p + 0x1c], _rom[p + 0x26], _rom[p + 0x29], 0);
         const int jewelBridge = 0xe4;
         label = prefix + "0Mape4";
         p = _symbols[label];

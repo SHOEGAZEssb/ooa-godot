@@ -118,8 +118,8 @@ public partial class ValidationRoot
                         int firstRow = nativePhase == 1 ? 3 : nativePhase == 2 ? 1 : 0;
                         for (int y = firstRow; y < 4; y++)
                         for (int x = 12; x < 18; x++)
-                            FailIf(_currentRoom.GetBackgroundSubtileForValidation(x,y) != rom.BackgroundTile(x,y) ||
-                                _currentRoom.GetBackgroundAttributeForValidation(x,y) != rom.BackgroundAttribute(x,y),
+                            FailIf(_currentRoom.GetBackgroundSubtile(x,y) != rom.BackgroundTile(x,y) ||
+                                _currentRoom.GetBackgroundAttribute(x,y) != rom.BackgroundAttribute(x,y),
                                 $"{context}: native opening BG tile/attribute ({x},{y}) differs.");
                     }
                     if (nativePhase > phases)

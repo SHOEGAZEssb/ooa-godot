@@ -124,8 +124,8 @@ public sealed partial class ValidationRoot
             int metatile = native[0xcf00 + y / 16 * 16 + x / 16], quarter = y / 8 % 2 * 2 + x / 8 % 2;
             int tile = native.BankByte(3, 0xd000 + metatile * 8 + quarter);
             int flags = native.BankByte(3, 0xd004 + metatile * 8 + quarter);
-            FailIf(_currentRoom.GetBackgroundSubtileForValidation(x / 8, y / 8) != tile ||
-                _currentRoom.GetBackgroundAttributeForValidation(x / 8, y / 8) != flags,
+            FailIf(_currentRoom.GetBackgroundSubtile(x / 8, y / 8) != tile ||
+                _currentRoom.GetBackgroundAttribute(x / 8, y / 8) != flags,
                 $"Maku 0:38 {phase} mapping({x / 8},{y / 8}) differs from clean-US restored metatile${metatile:x2}.");
             int source = 0x9000 + unchecked((sbyte)tile) * 16, bank = (flags >> 3) & 1;
             int sx = (flags & 0x20) == 0 ? x % 8 : 7 - x % 8, sy = (flags & 0x40) == 0 ? y % 8 : 7 - y % 8;

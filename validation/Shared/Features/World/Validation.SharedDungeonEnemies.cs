@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
                     return Color.Color8(pixels[at], pixels[at + 1], pixels[at + 2]);
                 }
                 if (entering) initial = Sample(source);
-                FailIf((source.GetBackgroundAttributeForValidation(7, 3) & 7) < 2 || initial.V < 0.1f,
+                FailIf((source.GetBackgroundAttribute(7, 3) & 7) < 2 || initial.V < 0.1f,
                     $"{route} expected a coloured floor sample, got {initial}.");
                 app.StepLogicalUpdates(last + 18, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {

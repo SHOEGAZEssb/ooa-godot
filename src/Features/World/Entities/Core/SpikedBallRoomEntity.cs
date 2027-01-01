@@ -11,7 +11,7 @@ internal sealed class SpikedBallRoomEntity(SpikedBallPart part, Action<int> soun
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
     private BallChainBehaviorProfile? _dataSourceCache;
-    private BallChainBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).BallChain;
+    private BallChainBehaviorProfile _data => _dataSourceCache ??= BallChainData.For(AssetRoot);
     private int _swordCollision = ItemCollisionType.L1Sword;
     private int _attackerFrames;
     private Vector2? _shieldClink;
@@ -44,7 +44,7 @@ internal sealed class SpikedBallRoomEntity(SpikedBallPart part, Action<int> soun
         var data = ObjectCollisionDatabase.For(AssetRoot);
         if (!item.CollisionEnabled || !data.PartEnabled(0x2a, item.CollisionType) || !Overlaps(item.CollisionType, item.CollisionBounds) ||
             !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, item.ZHigh, 7)) return default;
-        int effect = data.Effect(EnemyCollisionMode.SpikedBall, item.CollisionType);
+        int effect = data.Effect(_data.PartData[1].Value, item.CollisionType);
         if (effect != CollisionEffect.Effect1b) throw new NotSupportedException($"PART_SPIKED_BALL $2a: boomerang effect${effect:x2}.");
         Entity.InvincibilityCounter = EnemyDamageStatusDatabase.Shared.BoomerangDeflection.InvincibilityCounter;
         Entity.PublishCollision(item.CollisionType);
@@ -57,7 +57,7 @@ internal sealed class SpikedBallRoomEntity(SpikedBallPart part, Action<int> soun
         if (!block.CollisionEnabled || !data.PartEnabled(0x2a, collision) ||
             !RoomEntityManager.ObjectCollisionZOverlaps(Entity.ZHigh, block.ZHigh, 7) ||
             !Overlaps(collision, block.CollisionBounds)) return false;
-        int effect = data.Effect(EnemyCollisionMode.SpikedBall, collision);
+        int effect = data.Effect(_data.PartData[1].Value, collision);
         switch (effect)
         {
             case CollisionEffect.None: return true;
@@ -89,7 +89,7 @@ internal sealed class SpikedBallRoomEntity(SpikedBallPart part, Action<int> soun
             case CollisionEffect.Effect16:
             case CollisionEffect.Effect17:
                 Entity.InvincibilityCounter = -28; // ENEMYDMG_34=$60,$e4,0,0.
-                var recoil = EnemyBehaviorTables.For(AssetRoot).ArmoredSwordAttackerKnockback;
+                var recoil = EnemyWeaponTables.For(AssetRoot).ArmoredSwordAttackerKnockback;
                 _attackerFrames = effect == CollisionEffect.Effect15 ? recoil.LowFrames : effect == CollisionEffect.Effect16 ? recoil.NormalFrames : recoil.HighFrames;
                 sound(SoundId.SndBombLand);
                 break;

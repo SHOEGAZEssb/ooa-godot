@@ -57,6 +57,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
         CollisionRadii = collisionRadii;
         _speed = initialSpeed;
         _program = program;
+        _command = program.EntryIndex;
         _riding = riding;
         _playingInstrument = playingInstrument;
         _precisePosition = position;

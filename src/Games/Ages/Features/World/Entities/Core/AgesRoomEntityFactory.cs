@@ -1555,27 +1555,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         return new SmasherRoomEntity(ball,environment,true);
     }
 
-    private IRoomEntity CreateVire(DungeonObjectRecord record,OracleRoomData room,Vector2 position)
-    {
-        VireRoomEnvironment? world = null;
-        world = new(
-            _ => owner.InitializeBossRoom(),
-            () => owner.OnSoundRequested(SoundId.MusMiniboss),owner.DisableLinkCollisionsAndMenu,owner.EnableLinkCollisionsAndMenu,
-            () => owner.OnRoomMusicRequested(record.Group,record.Room),owner.OnSoundRequested,
-            (id,point) => owner.OnRoomEntityDialogueRequested(id,Resources.VireDialogue.Text(id),point),
-            () => _saveData?.IsLinkedGame == true,() => -owner.ToScreen(Vector2.Zero),
-            owner.TryCreateVirePuff,owner.InteractionAnimationParameter,owner.TryCreateVireProjectile,
-            owner.CanAllocateVireBats,
-            (parent,index) => owner.TryAllocateEnemy(slot => {
-                var child = new VireCharacter { Name = $"VireBat_{index}" };
-                child.Initialize(enemies.ImportedEnemy(EnemyId.Vire,1),room,parent.Position,_random,_runtimeState,world!,parent.Slot,index,parent.ZFixed >> 8);
-                return new VireRoomEntity(child,world!);
-            }) is not null,
-            slot => owner.EnemySlots.Resolve(slot)?.Node as VireCharacter,owner.TryCreatePart);
-        var actor = new VireCharacter { Name = "Vire_75_Main" };
-        actor.Initialize(enemies.ImportedEnemy(EnemyId.Vire,0),room,position,_random,_runtimeState,world);
-        return new VireRoomEntity(actor,world);
-    }
+    private IRoomEntity CreateVire(DungeonObjectRecord record, OracleRoomData room, Vector2 position) =>
+        _common.CreateVire(room, position);
 
     private IRoomEntity CreateAnglerFish(DungeonObjectRecord record,OracleRoomData room,EnemyPlacementContext placementContext)
     {
@@ -2209,7 +2190,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             InteractionId.DungeonStuff,2,chest.PackedPosition,0,TriggerPredicate.None,true)),
         EnemySmallKeyRewardSpawn key => CreateEnemySmallKeyReward(key.Request),
         KeeseFireSpawn fire => CreateKeeseFire(fire),
-        SpikedBallSpawn ball => new SpikedBallRoomEntity(ball.Part, ball.Sound),
         LibraryPodiumSpawn podium => podium.Owner.CreatePodium(podium.SubId),
         BariChildSpawn bari => EnemyFactory.CreateBariChild(bari, room),
         CuccoAttackerSpawn attacker => CreateCuccoAttacker(attacker),
@@ -2258,9 +2238,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         SmogProjectileSpawn smog => CreateSmogProjectile(smog, room),
         OctogonPartSpawn shot => new OctogonPartRoomEntity(new OctogonPart(shot,room,_runtimeState,_random,
             slot => owner.EnemySlots.Resolve(slot)?.Node.Visible == true,owner.TryCreatePart,owner.OnSoundRequested),owner.OnSoundRequested),
-        VireProjectileSpawn shot => new VireProjectileRoomEntity(new VireProjectile(enemies.VireProjectile,
-            room, _runtimeState, shot, owner.ReadNativeEnemyHealth, owner.TryCreateVireProjectile, owner.PartSlots.CanAllocate,
-            owner.TryCreateTransformationPuff, owner.InteractionAnimationParameter, owner.TryCreatePuzzlePuff), owner.OnSoundRequested),
         StatueEyeballSpawn eye => CreateStatueEyeball(eye),
         GiantGhiniChildSpawn child => CreateGiantGhiniChild(child, room),
         ShadowHagBugSpawn bug => CreateShadowHagBug(bug),
@@ -3772,7 +3749,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         return source.Id switch
         {
             PartId.OwlStatue => _common.CreateOwlStatue(source, room),
-            PartId.WallArrowShooter => new WallArrowShooterRoomEntity(source,owner.TryCreateWallArrow),
+            PartId.WallArrowShooter => _common.TryCreatePlacedPart(source,room)!,
             0x45 => new FallingBoulderRoomEntity(new FallingBoulder(_runtimeState, source.SubId,position,
                 Resources.FallingBoulders,_random,owner.OnSoundRequested,room,owner.ToScreen)),
             0x59 => new BlackTowerFlameRoomEntity(owner,Resources.BlackTowerFlames,source.SubId,position),

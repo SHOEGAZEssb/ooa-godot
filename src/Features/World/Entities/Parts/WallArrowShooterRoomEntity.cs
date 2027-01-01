@@ -14,9 +14,9 @@ internal sealed partial class WallArrowShooterRoomEntity : TransitionOffsetNode2
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Angle { get; private set; }
-    internal WallArrowShooterRoomEntity(RoomObjectRecord source, Func<EnemyArrowSpawn, bool> shoot)
+    internal WallArrowShooterRoomEntity(string assetRoot, RoomObjectRecord source, Func<EnemyArrowSpawn, bool> shoot)
     {
-        AssetRoot = AgesGameContent.AssetRoot;
+        AssetRoot = assetRoot;
         if (source.Kind != RoomObjectKind.ReservingPart || source.Id != PartId.WallArrowShooter ||
             source.SubId is < 0 or > 3 || source.PackedPosition < 0)
             throw new NotSupportedException($"{source.Source}: unsupported PART$25 subid${source.SubId:x2} placement.");

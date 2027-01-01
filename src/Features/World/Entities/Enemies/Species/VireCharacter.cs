@@ -8,7 +8,7 @@ internal sealed partial class VireCharacter : EnemyCharacter, ITerrainShadowSour
     // Native visible bit 6 enables the existing terrain-effect renderer.
     int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending ? ZFixed >> 8 : null;
     private VireBehaviorProfile? _dataSourceCache;
-    private VireBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Vire;
+    private VireBehaviorProfile _data => _dataSourceCache ??= VireData.For(AssetRoot).Vire;
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     private OracleRuntimeState _memory = null!;

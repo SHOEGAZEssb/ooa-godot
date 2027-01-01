@@ -127,8 +127,8 @@ public sealed partial class ValidationRoot
                 {
                     rectangles = steps;
                     for (int y=0;y<22;y++) for (int x=0;x<30;x++)
-                        FailIf(_currentRoom.GetBackgroundSubtileForValidation(x,y) != rom.BackgroundTile(x,y) ||
-                            _currentRoom.GetBackgroundAttributeForValidation(x,y) != rom.BackgroundAttribute(x,y),
+                        FailIf(_currentRoom.GetBackgroundSubtile(x,y) != rom.BackgroundTile(x,y) ||
+                            _currentRoom.GetBackgroundAttribute(x,y) != rom.BackgroundAttribute(x,y),
                             $"D8 wall rectangle{rectangles}: native BG({x},{y}) differs.");
                 }
                 var rng = _random.CaptureState();

@@ -157,8 +157,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal SeedShooterEyeStatueDatabase EyeStatues => _eyeStatuesData ??= new();
     private DungeonChestPatternDatabase? _chestPatternsData;
     internal DungeonChestPatternDatabase ChestPatterns => _chestPatternsData ??= new();
-    private AnimatedPartDatabase? _spikedBallData;
-    internal AnimatedPartDatabase SpikedBall => _spikedBallData ??= AnimatedPartDatabase.SpikedBall(AgesGameContent.AssetRoot);
     private DiveWarpDatabase? _diveWarpsData;
     internal DiveWarpDatabase DiveWarps => _diveWarpsData ??= new(AgesGameContent.AssetRoot);
     private WaterfallWarpDatabase? _waterfallWarpsData;
@@ -269,8 +267,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal CrownDungeonDatabase CrownDungeon => _crownDungeonData ??= new();
     private MermaidDungeonDatabase? _mermaidDungeon;
     internal MermaidDungeonDatabase MermaidDungeon => _mermaidDungeon ??= new();
-    private VireDialogueDatabase? _vireDialogue;
-    internal VireDialogueDatabase VireDialogue => _vireDialogue ??= new(AgesGameContent.AssetRoot);
     private PushBlockSynchronizerDatabase? _pushSynchronizersData;
     internal PushBlockSynchronizerDatabase PushSynchronizers => _pushSynchronizersData ??= new();
     private PuzzleTrapResetDatabase? _trapResetsData;
@@ -346,7 +342,6 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         yield return false;
         _ = ChestPatterns;
         yield return false;
-        _ = SpikedBall;
         yield return false;
         _ = FountainFairyDatabase.For(AgesGameContent.AssetRoot);
         yield return false;

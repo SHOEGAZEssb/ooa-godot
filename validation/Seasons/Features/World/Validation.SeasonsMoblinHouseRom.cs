@@ -178,9 +178,9 @@ public sealed partial class ValidationRoot
         for (int x = 12; x < 18; x++)
         {
             int index = y * 32 + x;
-            FailIf(room.GetBackgroundSubtileForValidation(x, y) != graphics.BankByte(3, 0xd800 + index) ||
-                room.GetBackgroundAttributeForValidation(x, y) != graphics.BankByte(3, 0xdc00 + index),
-                $"Great Moblin backdrop ({x},{y}), destroyed={destroyed}, tile {room.GetBackgroundSubtileForValidation(x,y):x2}/ROM {graphics.BankByte(3,0xd800+index):x2}.");
+            FailIf(room.GetBackgroundSubtile(x, y) != graphics.BankByte(3, 0xd800 + index) ||
+                room.GetBackgroundAttribute(x, y) != graphics.BankByte(3, 0xdc00 + index),
+                $"Great Moblin backdrop ({x},{y}), destroyed={destroyed}, tile {room.GetBackgroundSubtile(x,y):x2}/ROM {graphics.BankByte(3,0xd800+index):x2}.");
         }
         foreach (int pos in new[] { 0x16, 0x17, 0x18, 0x26, 0x27, 0x28 })
             CheckSeasonsTilePixels(room, graphics, pos, graphics[0xcf00 + pos], useRoomMap: true);

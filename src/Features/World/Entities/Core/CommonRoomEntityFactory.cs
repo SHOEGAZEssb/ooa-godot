@@ -25,6 +25,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private ZoraFireDatabase? _zoraFire;
     private DekuScrubEnemyData? _dekuScrub;
     private AnimatedPartDatabase? _beamosBeam;
+    private AnimatedPartDatabase? _spikedBall;
     private VolcanoRockData? _volcanoRock;
     private DimitriDatabase? _dimitri;
     private MooshDatabase? _moosh;
@@ -150,11 +151,12 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 StreamMechanic(source,room,source.Y),room,torches,LightableTorchDatabase.For(AssetRoot),owner.TryCreateLightableTorch),
             {Id:InteractionId.CreateObjectAtEachTileIndex,SubId:4,Y:0x0f} =>
                 new RespawnableBushScannerRoomEntity(StreamMechanic(source,room,source.Y),room,owner.TryCreatePart),
-            { Id:InteractionId.DoorController, SubId:0 or >=4 and <=0x0b or >=0x14 and <=0x17 } => new DungeonDoorRoomEntity(
+            { Id:InteractionId.DoorController, SubId:0 or >=4 and <=0x0b or >=0x10 and <=0x17 } => new DungeonDoorRoomEntity(
                 owner.RuntimeState, StreamMechanic(source,room,source.Y),room,Puzzles,()=>owner.RoomEnemyCount,owner.TriggerIsActive,
                 owner.ToScreen,owner.AnimationTick,owner.OnSoundRequested,placement,true,
                 (position,tile)=>SetPuzzleTile(room,position,tile),owner.UpdateBossShutterSignal,
-                owner.IsScriptTextActive,owner.IsOutgoingEntity,()=>owner.DoorPaletteFadeActive,()=>torches.LitCount),
+                owner.IsScriptTextActive,owner.IsOutgoingEntity,()=>owner.DoorPaletteFadeActive,()=>torches.LitCount,
+                () => owner.RuntimeState.SetWramByte(0xcfc0, (byte)(owner.RuntimeState.ReadWramByte(0xcfc0) ^ 1))),
             { Id:InteractionId.DungeonStuff, SubId:4 } => new EnemyClearStairsRoomEntity(
                 StreamMechanic(source,room,0),room,Puzzles,owner.SaveData ?? throw new InvalidOperationException("Dungeon stairs require their save owner."),()=>owner.RoomEnemyCount,
                 owner.AnimationTick,owner.OnSoundRequested,owner.TryCreatePuzzlePuff),
@@ -280,6 +282,12 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         ?new DungeonOrbRoomEntity(source.Group,source.Room,source.PackedPosition,
             1 << (source.SubId & PartOrbDatabase.For(AssetRoot).SubidMask),SoundId.SndSwitch,
             PartOrbDatabase.For(AssetRoot).Visual,room,owner.RuntimeState,()=>owner.FrameCounter,owner.OnSoundRequested, nativeSubId: source.SubId)
+        :source.Id==PartId.WallArrowShooter
+        ?new WallArrowShooterRoomEntity(AssetRoot,source,owner.TryCreateWallArrow)
+        :source.Id==PartId.MovingOrb
+        ?new MovingOrbRoomEntity(new(source.Group, source.Room, source.Order, DungeonObjectKind.MovingOrb,
+            source.Id, source.SubId, source.Y, source.X, DungeonObjectCondition.Always, source.Source, source.Var03),
+            PartOrbDatabase.For(AssetRoot).Visual, owner.RuntimeState, owner.OnSoundRequested, SoundId.SndSwitch)
         :source.Id==PartId.Switch
         ?CreateDungeonSwitch(new(source.Group,source.Room,source.Order,source.Id,source.SubId,source.PackedPosition,
             0,TriggerPredicate.None,true),room):source.Id==PartId.Button
@@ -328,6 +336,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     internal IRoomEntity? TryCreate(RoomEntitySpawn spawn, OracleRoomData room) => spawn switch
     {
+        SpikedBallSpawn ball => new SpikedBallRoomEntity(ball.Part, ball.Sound),
+        VireProjectileSpawn shot => new VireProjectileRoomEntity(new VireProjectile(VireData.For(AssetRoot).Visual,
+            room, owner.RuntimeState, shot, owner.ReadNativeEnemyHealth, owner.TryCreateVireProjectile, owner.PartSlots.CanAllocate,
+            owner.TryCreateTransformationPuff, owner.InteractionAnimationParameter, owner.TryCreatePuzzlePuff), owner.OnSoundRequested),
         StalfosBoneSpawn bone => CreateStalfosBone(bone, room),
         SwitchTileTogglerSpawn toggle => CreateSwitchTileToggler(new(room.Group, room.Id, toggle.PackedPosition,
             DungeonObjectKind.SwitchTileToggler, InteractionId.SwitchTileToggler, toggle.Mask,
@@ -586,11 +598,38 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 magnetic ? (byte)1 : owner.EnemySlots.ReadPublishedEnabled(parent)) is not null,knockbackAngle);
         return new(actor,source,owner.OnSoundRequested) {RandomSource=()=>owner.Random.Next().Value,PartSlotAvailable=()=>owner.PartSlotAvailable};
     }
+    internal IRoomEntity CreateVire(OracleRoomData room, Vector2 position)
+    {
+        var enemies = EnemyDefinitionDatabase.For(AssetRoot);
+        var data = VireData.For(AssetRoot);
+        VireRoomEnvironment? world = null;
+        world = new(
+            _ => owner.InitializeBossRoom(),
+            () => owner.OnSoundRequested(SoundId.MusMiniboss), owner.DisableLinkCollisionsAndMenu, owner.EnableLinkCollisionsAndMenu,
+            () => owner.OnRoomMusicRequested(room.Group, room.Id), owner.OnSoundRequested,
+            (id, point) => owner.OnRoomEntityDialogueRequested(id, data.Dialogue.Text(id), point),
+            () => owner.SaveData?.IsLinkedGame == true, () => -owner.ToScreen(Vector2.Zero),
+            owner.TryCreateVirePuff, owner.InteractionAnimationParameter, owner.TryCreateVireProjectile,
+            owner.CanAllocateVireBats,
+            (parent, index) => owner.TryAllocateEnemy(slot =>
+            {
+                var child = new VireCharacter { Name = $"VireBat_{index}" };
+                child.Initialize(enemies.Get(EnemyId.Vire, 1), room, parent.Position, owner.Random, owner.RuntimeState,
+                    world!, parent.Slot, index, parent.ZFixed >> 8);
+                return new VireRoomEntity(child, world!);
+            }) is not null,
+            slot => owner.EnemySlots.Resolve(slot)?.Node as VireCharacter, owner.TryCreatePart);
+        var actor = new VireCharacter { Name = "Vire_75_Main" };
+        actor.Initialize(enemies.Get(EnemyId.Vire, 0), room, position, owner.Random, owner.RuntimeState, world);
+        return new VireRoomEntity(actor, world);
+    }
+
     internal IRoomEntity? TryCreateEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
         OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex, EnemyPlacementContext placementContext,
         int replacementZHigh = 0)
     {
         if (!handler.SupportsOrderedConstruction) return null;
+        if (handler.Handler == EnemyHandlerKind.Vire) return CreateVire(room, position);
         if (handler.Handler == EnemyHandlerKind.FlyingTile)
             return new FlyingTileSpawnerRoomEntity(source.SubId,
                 EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), position,
@@ -767,6 +806,13 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             var stalfos=new StalfosCharacter{Name=$"Stalfos_{source.SubId:x2}_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
             stalfos.Initialize(StalfosDatabase.For(AssetRoot).Get(source.SubId),room,position,owner.Random,owner.OnSoundRequested);
             return new StalfosRoomEntity(stalfos,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested,owner);
+        }
+        if (handler.Handler == EnemyHandlerKind.BallChainSoldier)
+        {
+            var soldier = new BallChainSoldierCharacter { Name = $"BallChain_{source.Order}_{instance}" };
+            soldier.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), room, position, owner.Random);
+            return new BallChainSoldierRoomEntity(soldier, handler.CombatSource(source, killableEnemyIndex),
+                owner.OnSoundRequested, owner.CanAllocateEnemies, _spikedBall ??= AnimatedPartDatabase.SpikedBall(AssetRoot));
         }
         if (handler.Handler is EnemyHandlerKind.ArrowMoblin or EnemyHandlerKind.SwordEnemy or EnemyHandlerKind.Lynel or EnemyHandlerKind.Wizzrobe)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,

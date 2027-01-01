@@ -55,17 +55,7 @@ public sealed partial class ValidationRoot
                 var rng = world.Random.CaptureState();
                 native[0xff94] = rng.Rng1;
                 native[0xff95] = rng.Rng2;
-                if (seasons && id == EnemyId.SwordDarknut)
-                {
-                    // Seasons has the handler and enemy sheet but no standalone placement binding.
-                    var swordsman = new SwordEnemyCharacter();
-                    swordsman.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(id, 0), room, new(104, 72), world.Random);
-                    var source = new EnemyCombatSourceDescriptor(rooms.AssetRoot, id, 0,
-                        ObjectCollisionDatabase.For(rooms.AssetRoot).EnemyMode(id), 0, 1, "swordEnemies.s:enemyCode48 fixture");
-                    world.TryAllocateEnemy(_ => new SwordEnemyRoomEntity(swordsman, source, world.OnSoundRequested,
-                        () => world.PartSlotAvailable, () => world.Random.Next().Value));
-                }
-                else FailIf(!world.TrySpawnEnemy(id, 0, new(104, 72), "Darknut movement fixture", out var error), error);
+                FailIf(!world.TrySpawnEnemy(id, 0, new(104, 72), "Darknut movement fixture", out var error), error);
                 var actor = world.Entities<EnemyCharacter>().Single();
                 var app = new ApplicationValidationFixture(root);
                 for (int tick = 0; tick < 16; tick++)
@@ -185,7 +175,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSharedSwordEnemyContactRom()
     {
-        CompareSharedEnemyBodyContactRom(EnemyId.SwordDarknut, OracleGame.Ages);
+        CompareSharedEnemyBodyContactRom(EnemyId.SwordDarknut);
         foreach (int id in new[] { EnemyId.SwordShroudedStalfos, EnemyId.SwordMaskedMoblin })
             CompareSharedEnemyBodyContactRom(id);
         CompareSharedEnemyBladeContactRom();

@@ -1181,17 +1181,17 @@ public sealed partial class ValidationRoot
             _entities.Entities<RotatableSeedThingRoomEntity>().Single();
         byte[] bouncerBackground =
         [
-            room.GetBackgroundSubtileForValidation(16, 2),
-            room.GetBackgroundSubtileForValidation(17, 2),
-            room.GetBackgroundSubtileForValidation(16, 3),
-            room.GetBackgroundSubtileForValidation(17, 3)
+            room.GetBackgroundSubtile(16, 2),
+            room.GetBackgroundSubtile(17, 2),
+            room.GetBackgroundSubtile(16, 3),
+            room.GetBackgroundSubtile(17, 3)
         ];
         byte[] switchBackground =
         [
-            room.GetBackgroundSubtileForValidation(16, 12),
-            room.GetBackgroundSubtileForValidation(17, 12),
-            room.GetBackgroundSubtileForValidation(16, 13),
-            room.GetBackgroundSubtileForValidation(17, 13)
+            room.GetBackgroundSubtile(16, 12),
+            room.GetBackgroundSubtile(17, 12),
+            room.GetBackgroundSubtile(16, 13),
+            room.GetBackgroundSubtile(17, 13)
         ];
         FailIf(
             bridges.Select(bridge =>
@@ -1220,10 +1220,10 @@ public sealed partial class ValidationRoot
             !room.IsSolid(Point(0x18) + Vector2.Left * 4) ||
             !room.IsSolid(Point(0x18) + Vector2.Right * 4) ||
             !bouncerBackground.SequenceEqual(new byte[] {
-                room.GetBackgroundSubtileForValidation(16, 2),
-                room.GetBackgroundSubtileForValidation(17, 2),
-                room.GetBackgroundSubtileForValidation(16, 3),
-                room.GetBackgroundSubtileForValidation(17, 3) }),
+                room.GetBackgroundSubtile(16, 2),
+                room.GetBackgroundSubtile(17, 2),
+                room.GetBackgroundSubtile(16, 3),
+                room.GetBackgroundSubtile(17, 3) }),
             "PART$33 first dispatch must initialize orientation and solid logical tile while preserving its background.");
         List<RespawnableBushRoomEntity> bushes =
             _entities.Entities<RespawnableBushRoomEntity>();

@@ -499,7 +499,7 @@ public sealed partial class ValidationRoot
                 // source group $12 starts with three forced writes. At this
                 // lifecycle's tick 34, header $6f is the solid shade-3 phase,
                 // independently pinned by the ROM initialization regression.
-                FailIf(color!=featherRoom.BackgroundPalettes.Resolve(featherRoom.GetBackgroundAttributeForValidation(x/8,y/8)&7,3),
+                FailIf(color!=featherRoom.BackgroundPalettes.Resolve(featherRoom.GetBackgroundAttribute(x/8,y/8)&7,3),
                     "Room $6:28 lost the source shade-3 side-view animation phase after menu restoration.");
             }
             FailIf(

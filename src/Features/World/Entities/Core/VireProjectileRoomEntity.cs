@@ -10,7 +10,7 @@ internal sealed class VireProjectileRoomEntity(VireProjectile projectile, Action
         IBoomerangCollisionRoomEntity, ISeedCollisionTarget
 {
     private VireProjectileProfile? _dataSourceCache;
-    private VireProjectileProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).VireProjectile;
+    private VireProjectileProfile _data => _dataSourceCache ??= VireData.For(AssetRoot).VireProjectile;
     private int _swordCollision = ItemCollisionType.L1Sword;
     public bool Finished => Entity.Finished;
     public int CollisionZ => Entity.ZHigh;

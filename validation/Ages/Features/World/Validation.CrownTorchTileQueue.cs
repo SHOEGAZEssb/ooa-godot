@@ -13,8 +13,8 @@ public partial class ValidationRoot
             void Step(int count=1) =>
                 StepGameplayUpdates(count, Vector2.Zero, [], [], batched: batch);
             byte[] Graphics(int p) => Enumerable.Range(0,4).SelectMany(i => new[] {
-                _currentRoom.GetBackgroundSubtileForValidation((p&15)*2+i%2,(p>>4)*2+i/2),
-                _currentRoom.GetBackgroundAttributeForValidation((p&15)*2+i%2,(p>>4)*2+i/2)
+                _currentRoom.GetBackgroundSubtile((p&15)*2+i%2,(p>>4)*2+i/2),
+                _currentRoom.GetBackgroundAttribute((p&15)*2+i%2,(p>>4)*2+i/2)
             }).ToArray();
             LoadValidationRoom(4,0xa6);
             _player.WarpTo(new(56,88));

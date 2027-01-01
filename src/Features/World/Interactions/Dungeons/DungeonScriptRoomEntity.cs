@@ -13,6 +13,7 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
     protected DungeonObjectRecord Record => record;
     protected LightableTorchState? TorchState => torches;
     protected Vector2 ScriptPosition => _state.Position;
+    protected int ScriptAngle => _state[0x49];
     internal int Counter2Alias => _state[Counter2];
     private NativeInteractionState _state = null!;
     private CutsceneCommandRunner _script = null!;
@@ -83,6 +84,7 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
     public override void OrRoomFlag(int flag) => Save.SetRoomFlag(record.Group, record.Room, checked((byte)flag));
     public override void PlaySound(int sound) => owner.OnSoundRequested(sound);
     public override bool GateOpen(string gate) => gate == "NoEnemies" ? owner.RoomEnemyCount == 0 : throw UnsupportedCommand(gate);
+    public override byte ReadWramByte(ushort address) => owner.RuntimeState.ReadWramByte(address);
     public override bool MemoryEquals(string binding, int value) =>
         binding == "wNumTorchesLit" && torches is not null ? torches.LitCount == value : base.MemoryEquals(binding, value);
 

@@ -31,8 +31,8 @@ public sealed partial class ValidationRoot
                     for (int q = 0; q < 4; q++)
                     {
                         int sx = x * 2 + q % 2, sy = y * 2 + q / 2;
-                        FailIf(_currentRoom.GetBackgroundSubtileForValidation(sx, sy) != rom.Bank(3, 0xd800 + sy * 32 + sx) ||
-                            _currentRoom.GetBackgroundAttributeForValidation(sx, sy) != rom.Bank(3, 0xdc00 + sy * 32 + sx),
+                        FailIf(_currentRoom.GetBackgroundSubtile(sx, sy) != rom.Bank(3, 0xd800 + sy * 32 + sx) ||
+                            _currentRoom.GetBackgroundAttribute(sx, sy) != rom.Bank(3, 0xdc00 + sy * 32 + sx),
                             $"ROM queued tile/attribute graphics differ at ${packed:x2}, quarter={q}.");
                     }
                 }
@@ -104,8 +104,8 @@ public sealed partial class ValidationRoot
                 for (int q = 0; q < 4; q++)
                 {
                     int x = 2 + q % 2, y = 2 + q / 2;
-                    FailIf(_currentRoom.GetBackgroundSubtileForValidation(x, y) != rom.Bank(3, 0xd800 + y * 32 + x) ||
-                        _currentRoom.GetBackgroundAttributeForValidation(x, y) != rom.Bank(3, 0xdc00 + y * 32 + x),
+                    FailIf(_currentRoom.GetBackgroundSubtile(x, y) != rom.Bank(3, 0xd800 + y * 32 + x) ||
+                        _currentRoom.GetBackgroundAttribute(x, y) != rom.Bank(3, 0xdc00 + y * 32 + x),
                         "Scroll freeze/release tile graphics differ from the ROM.");
                 }
             }

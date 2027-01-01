@@ -29,7 +29,7 @@ public partial class ValidationRoot
             _player.WarpTo(new(184.25f,120.5f)); _player.Face(Vector2I.Up);
             FailIf(_collision.Collides(_player.Position),"Stationary orb must be approached from original east-shore floor$7b.");
             byte[] background = new[] { (20,12),(21,12),(20,13),(21,13) }
-                .Select(point => _currentRoom.GetBackgroundSubtileForValidation(point.Item1,point.Item2)).ToArray();
+                .Select(point => _currentRoom.GetBackgroundSubtile(point.Item1,point.Item2)).ToArray();
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,0,184,120) { HostilePartsEnabled = true };
             rom.Word(0xd00a,120*256+128); rom.Word(0xd00c,184*256+64);
@@ -59,7 +59,7 @@ public partial class ValidationRoot
                             "Orb chest actual wait register differs.");
                     }
                     FailIf(!background.SequenceEqual(new[] { (20,12),(21,12),(20,13),(21,13) }
-                        .Select(point => _currentRoom.GetBackgroundSubtileForValidation(point.Item1,point.Item2))),
+                        .Select(point => _currentRoom.GetBackgroundSubtile(point.Item1,point.Item2))),
                         "PART$03 must preserve its floor image while installing logical$0a and collision$0f.");
                     FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
                         "Stationary orb and chest must preserve original global RNG order.");

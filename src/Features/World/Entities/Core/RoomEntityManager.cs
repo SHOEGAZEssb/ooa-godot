@@ -2825,6 +2825,13 @@ public sealed partial class RoomEntityManager : IDisposable
 		_horizontalScreenShakeCounter = updates;
 	}
 
+	internal void BeginVerticalScreenShake(int updates)
+	{
+		if (updates <= 0)
+			throw new ArgumentOutOfRangeException(nameof(updates));
+		_screenShakeCounter = updates;
+	}
+
 	internal void BeginHorizontalScreenShake(int updates)
 	{
 		if (updates <= 0)

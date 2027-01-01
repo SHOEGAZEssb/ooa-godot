@@ -18,11 +18,10 @@ public sealed partial class ValidationRoot
                 world.Clear();
                 var position = new Vector2(72, 72);
                 player.WarpTo(position);
-                // Stage the shared source handler without adding any Seasons
-                // room placements. The original routines' tables are equal.
+                // Exercise both games with identical alignment and full-pool conditions.
                 var record = new RoomObjectRecord(rooms.ActiveGroup, rooms.CurrentRoom.Id, 0,
                     RoomObjectKind.ReservingPart, PartId.WallArrowShooter, direction, 0, 1, 72, 72, 0x44, 0);
-                var shooter = new WallArrowShooterRoomEntity(record, world.TryCreateWallArrow);
+                var shooter = new WallArrowShooterRoomEntity(rooms.AssetRoot, record, world.TryCreateWallArrow);
                 world.PartSlots.Bind(shooter, 0);
                 world.AddEntity(shooter);
                 var native = SharedNativeEnemyReference(rooms, player, EnemyId.PolsVoice);

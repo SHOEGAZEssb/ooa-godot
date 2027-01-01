@@ -52,16 +52,29 @@ internal sealed partial class NativeRomAssets
         }
         Table("objects/minecart_tracks", rows.ToString());
 
-        rows.Clear().Append("# dungeon\tscript\tcommands\tsource\tstart-address\n");
+        rows.Clear().Append("# dungeon\tscript\tcommands\tsource\tstart-address\tentry-index\n");
         const string directory = "movingPlatform_scriptTable";
         void ReadPrograms(int dungeon, int programs, int count, string label)
         {
             for (int index = 0; index < count; index++)
             {
-                string number = index.ToString(!_ages && dungeon is 3 or 4 or 0xff ? "d2" : "d");
+                string number = index.ToString(!_ages && dungeon is 3 or 4 or 6 or 0xff ? "d2" : "d");
                 string source = $"data/{_game}/movingPlatformScriptTable.s:{label}{number}";
                 rows.Append($"{dungeon:x2}\t{index:x2}\t");
-                int p = Pointer(programs, index);
+                int entry = Pointer(programs, index), p = entry;
+                // A source entry may fall into a shared loop whose start is
+                // before that entry (Ancient Ruins platform 09 -> 08).
+                for (int offset = 0; ; offset += 2)
+                {
+                    if (offset >= 128) throw new System.IO.InvalidDataException($"Missing loop in {source}.");
+                    if (_rom[p + offset] != 4) continue;
+                    int target = offset + 1 + (sbyte)_rom[p + offset + 1];
+                    if (target >= 0) break;
+                    if ((target & 1) != 0 || p + target < entry - 128)
+                        throw new System.IO.InvalidDataException($"Invalid shared-loop prefix in {source}.");
+                    p += target;
+                    break;
+                }
                 for (int offset = 0; ; offset += 2)
                 {
                     if (offset >= 128) throw new System.IO.InvalidDataException($"Missing loop in {source}.");
@@ -79,7 +92,7 @@ internal sealed partial class NativeRomAssets
                     rows.Append($"{op:x2}:{arg:x2}");
                     if (op == 4) break;
                 }
-                rows.Append($"\t{source}\t{Word(programs + index * 2):x4}\n");
+                rows.Append($"\t{source}\t{Word(programs + index * 2) - (entry - p):x4}\t{(entry - p) / 2:x2}\n");
             }
         }
         for (int dungeon = _ages ? 0 : 2; dungeon <= 4; dungeon++)
@@ -90,6 +103,7 @@ internal sealed partial class NativeRomAssets
         }
         if (!_ages)
         {
+            ReadPrograms(6, Pointer(_symbols[directory], 6), 10, $"{directory}@dungeon06@platform");
             // movingPlatform_loadScript indexes this table directly when wDungeonIndex is $ff.
             int outside = _symbols["movingPlatform_nonDungeonScriptTable"];
             ReadPrograms(0xff, outside, (_symbols[directory] - outside) / sizeof(ushort), "movingPlatform_nonDungeon");

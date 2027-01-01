@@ -29,7 +29,7 @@ internal sealed class BallChainSoldierRoomEntity : CombatEnemyRoomEntityAdapter<
                 soldier.TakeSwordHit, _ => false, (_, _) => { }, sound),
             collisionZ: () => soldier.ZFixed >> 8)
     { _enemySlots = enemySlots; _weapon = weapon; }
-    private void Advance(Vector2 link, ICollection<RoomEntitySpawn> spawns)
+    private void Advance(Vector2 link, ICollection<RoomEntitySpawn> spawns, Player? magneticTarget = null)
     {
         Entity.UpdateFrame(link, link, _enemySlots(4) ? 4 : 0, () =>
         {
@@ -37,11 +37,11 @@ internal sealed class BallChainSoldierRoomEntity : CombatEnemyRoomEntityAdapter<
             spawns.Add(new SpikedBallSpawn(head, CombatDescriptor.RequestSound));
             for (int subid = 1; subid <= 3; subid++)
                 spawns.Add(new SpikedBallSpawn(new(Entity, _weapon, subid, head), CombatDescriptor.RequestSound));
-        });
+        }, magneticTarget);
         if (Entity.IsDead && !Entity.DiedInHazard)
             QueueCountedDeathPuff(spawns);
     }
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance(frame.Player.EnemyContactPosition, spawns);
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance(frame.Player.EnemyContactPosition, spawns, frame.Player);
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (Entity.State == 0) Advance(Vector2.Zero, spawns);
@@ -57,16 +57,19 @@ internal sealed class BallChainSoldierRoomEntity : CombatEnemyRoomEntityAdapter<
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns)
     {
-        var data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).BallChain;
-        if (data.BodyMask[(int)collision].Value == 0) return false;
-        if (data.BodyEffects[(int)collision].Value != 0x0b)
-            throw new NotSupportedException($"ENEMY $4b item collision ${(int)collision:x2}: expected effect$0b.");
-        return Hit(bounds, origin, damage, spawns);
+        var data = BallChainData.For(AssetRoot);
+        int column = ObjectCollisionDatabase.For(AssetRoot).ItemColumn(collision);
+        if (!Overlaps(bounds) || data.BodyMask[column].Value == 0) return false;
+        int effect = data.BodyEffects[column].Value;
+        if (effect == CollisionEffect.None) return true;
+        if (effect == CollisionEffect.Effect1c) { Entity.MarkContact(); return true; }
+        if (effect == CollisionEffect.SwordNoKnockback) return Hit(bounds, origin, damage, spawns);
+        throw new NotSupportedException($"ENEMY $4b item collision {column:x2}: effect {effect:x2}.");
     }
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed, int collision,
         ICollection<RoomEntitySpawn> spawns)
     {
-        var data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).BallChain;
+        var data = BallChainData.For(AssetRoot);
         if (!Overlaps(bounds) || data.BodyMask[collision].Value == 0) return default;
         int effect = data.BodyEffects[collision].Value;
         if (effect == CollisionEffect.None) return new(true, SeedHitResult.None, false);

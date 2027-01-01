@@ -4,7 +4,7 @@ namespace Oracles;
 internal partial class SpikedBallPart : TransitionOffsetNode2D
 {
     private BallChainBehaviorProfile? _dataSourceCache;
-    private BallChainBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).BallChain;
+    private BallChainBehaviorProfile _data => _dataSourceCache ??= BallChainData.For(AssetRoot);
     private readonly BallChainSoldierCharacter _soldier;
     private readonly SpikedBallPart? _head;
     private readonly EnemyAnimationPlayer _animation;

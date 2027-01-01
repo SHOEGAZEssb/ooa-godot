@@ -10,6 +10,7 @@ internal static class SeasonsEnemyId
     internal const int Agunima = 0x73;
     internal const int Syger = 0x74;
     internal const int Digdogger = 0x7c;
+    internal const int Manhandla = 0x7d;
     internal const int MiniDigdogger = 0x55;
     internal const int Magunesu = 0x3c;
     internal const int Gohma = 0x7b;

@@ -6,7 +6,7 @@ namespace Oracles;
 internal sealed partial class VireProjectile : TransitionOffsetNode2D
 {
     private VireProjectileProfile? _dataSourceCache;
-    private VireProjectileProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).VireProjectile;
+    private VireProjectileProfile _data => _dataSourceCache ??= VireData.For(AssetRoot).VireProjectile;
     private readonly OracleRoomData _room;
     private readonly OracleRuntimeState _memory;
     private readonly Func<int, int> _health;

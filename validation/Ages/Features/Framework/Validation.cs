@@ -542,6 +542,18 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsJewelBridgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRoundJewelRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTarmJewelGateRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsStaircasesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsMovingPlatformsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsVireRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsManhandlaRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsCircularBladeTrapsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsDarknutAdmissionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsCrystalTrapRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsBallChainRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsMovingOrbsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsAllRooms, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsCannonArrowRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsAncientRuinsBoss, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsJewelMoldormRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesOverworldTorchRom, requiresRom: true);
         RunIsolatedValidation(ValidateSpiritsGraveTorchScriptRom, requiresRom: true);

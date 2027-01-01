@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
         FailIf(
             BackgroundPaletteState.PaletteCount != 8 ||
             BackgroundPaletteState.ColorsPerPalette != 4 ||
-            (room.GetBackgroundAttributeForValidation(0, 0) & 0x07) != 1,
+            (room.GetBackgroundAttribute(0, 0) & 0x07) != 1,
             "Room 5:0b did not retain its source BG palette-1 attribute.");
 
         Color common0Shade1 = room.ResolveBackgroundPaletteColor(0, 1);

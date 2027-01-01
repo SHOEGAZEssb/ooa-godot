@@ -25,8 +25,8 @@ public sealed partial class ValidationRoot
             for (int y = 0; y < room.Height; y++)
             for (int x = 0; x < room.Width; x++)
             {
-                int tile = room.GetBackgroundSubtileForValidation(x / 8, y / 8) ^ 0x80;
-                int attribute = room.GetBackgroundAttributeForValidation(x / 8, y / 8);
+                int tile = room.GetBackgroundSubtile(x / 8, y / 8) ^ 0x80;
+                int attribute = room.GetBackgroundAttribute(x / 8, y / 8);
                 int px = (attribute & 0x20) != 0 ? 7 - x % 8 : x % 8;
                 int py = (attribute & 0x40) != 0 ? 7 - y % 8 : y % 8;
                 float red = vram.GetPixel(tile % 16 * 8 + px, tile / 16 * 8 + py).R;
@@ -367,8 +367,8 @@ public sealed partial class ValidationRoot
             world.SetCurrentPaletteRoom(world.LoadRoom(2, 0xea));
             FailIf(uploads != 0, "Cached room activation repeated an unchanged graphics/palette upload.");
 
-            byte tile = room.GetBackgroundSubtileForValidation(0, 0);
-            byte attribute = (byte)((room.GetBackgroundAttributeForValidation(0, 0) & ~7) | 1);
+            byte tile = room.GetBackgroundSubtile(0, 0);
+            byte attribute = (byte)((room.GetBackgroundAttribute(0, 0) & ~7) | 1);
             room.SetBackgroundMappingRectangle(Vector2I.Zero, 1, new byte[] { tile, attribute }, 0);
             uploads = 0;
             world.BackgroundPalettes.Restore(changed);

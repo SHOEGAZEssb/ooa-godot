@@ -33,6 +33,7 @@ internal static partial class NativeIndexCompiler
                 F.Damage, F.Health, F.EffectValue, F.EffectValue, F.EncodedAnimation, F.Source);
             foreach (int id in new[] { 0x23, 0x24, 0x26 })
                 Row(Part((byte)id), [id.ToString("x2"), null, $"data/seasons/partData.s:part{id:x2};data/seasons/partAnimations.s:part{id:x2}Animations"], [new Pose(0, Format.Full)]);
+            Row(Part(0x2c), ["2c", null, "data/seasons/partData.s:part2c;data/seasons/partAnimations.s:part2cAnimations"], [new Pose(0, Format.Full), new Pose(1, Format.Full), new Pose(2, Format.Full), new Pose(3, Format.Full)]);
 
             Table("effects/aquamentus_projectile", "sprites\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation);
@@ -385,7 +386,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x34, [0x00, 0x01], null, [new Pose(0, Format.AtLabel), 1, 2, new Pose(3, Format.AtLabel), 4, 5]);
             EnemySet(0x43, 3, 0x00);
             EnemySet(0x08, 2, 0x00);
-            EnemySet(0x0e, 3, 0x00, 0x01, 0x02, 0x03, 0x05);
+            EnemySet(0x0e, 3, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05);
             EnemySet(0x14, 2, 0x00);
             EnemySet(0x18, 3, 0x00);
             EnemySet(0x1a, 1, 0x00);
@@ -397,6 +398,9 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x21, 4, 0x00, 0x01);
             EnemySet(0x3c, 6, 0x00);
             EnemySet(0x74, [0x00], "spr_syger_1,spr_syger_2,spr_syger_3", Sequence(6));
+            EnemySet(0x75, 3, 0x00, 0x01);
+            EnemySet(0x4b, 2, 0x00);
+            EnemySet(0x7d, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06], "spr_manhandla_1,spr_manhandla_2", Sequence(15));
             EnemySet(0x7c, [0x00, 0x01, 0x02], "spr_digdogger_1,spr_digdogger_2,spr_digdogger_3", Sequence(10));
             EnemySet(0x55, 5, 0x00);
             EnemySet(0x52, 2, 0x00, 0x01, 0x02, 0x03);
@@ -499,6 +503,7 @@ internal static partial class NativeIndexCompiler
             Row(Interaction(0x17, 0x20), ["essence-2", null], [3]);
             Row(Interaction(0x17, 0x21), ["essence-3", null], [2]);
             Row(Interaction(0x17, 0x22), ["essence-4", null], [2]);
+            Row(Interaction(0x17, 0x23), ["essence-5", null], [3]);
             Row(Interaction(0x7f, 0x01), ["pedestal", null], [0]);
             Row(Interaction(0x47, 0x18), ["glow", null], [new Pose(1, Table: "interaction69")]);
             Row(Interaction(0x4f, 0x03), ["energy-bead", null], [6, 7, 8, 9, 6, 7, 8, 9, 17, 18, 19, 20, 17, 18, 19, 20]);
@@ -509,6 +514,16 @@ internal static partial class NativeIndexCompiler
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation);
             EnemySet(0x31, [0x00, 0x02, 0x03], null, [0], [1]);
+
+            Table("effects/spiked_ball", "animation-index\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tanimation\tsource",
+                F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage, F.Animation, F.Source);
+            Row(Part(0x2a), ["0", null, "data/seasons/partAnimations.s:partAnimation573c7"], [new Pose(0, Format.Full | Format.IgnoreLoop)]);
+            Row(Part(0x2a), ["1", null, "data/seasons/partAnimations.s:partAnimation573cc"], [new Pose(1, Format.Full | Format.IgnoreLoop)]);
+
+            Table("effects/vire_projectile", "animation-index\tsprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimation\tsource",
+                F.Selector, F.Sprite, F.Tiles, F.Palette, F.Inverted, F.Animation, F.Source);
+            Row(Part(0x3a), ["0", null, "data/seasons/partAnimations.s:partAnimation57477;part3aAnimations+00"], [new Pose(0, Format.Full | Format.IgnoreLoop)]);
+            Row(Part(0x3a), ["1", null, "data/seasons/partAnimations.s:partAnimation57493;part3aAnimations+02"], [new Pose(1, Format.Full | Format.IgnoreLoop)]);
 
             Table("effects/stalfos_bone", "sprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tspeed-raw\tanimation\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage, F.EffectValue, F.Animation, F.Source);

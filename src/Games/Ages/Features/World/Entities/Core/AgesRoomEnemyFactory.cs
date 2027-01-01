@@ -146,11 +146,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     owner.BeginScreenShake,() => owner.ScreenIsShaking,owner.EnableLinkCollisionsAndMenu,
                     owner.OnRoomEntityDialogueRequested,owner.OnRoomWarpRequested,_animationTick,resources.Bracelet.Data,resources.Bomb.Data,_runtimeState),position);
                 return new KingMoblinRoomEntity(king, combatSource);
-            case EnemyHandlerKind.BallChainSoldier:
-                var soldier = new BallChainSoldierCharacter { Name = $"BallChain_{source.Order}_{instance}" };
-                soldier.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);
-                return new BallChainSoldierRoomEntity(soldier, combatSource, owner.OnSoundRequested, owner.CanAllocateEnemies, resources.SpikedBall);
-
             case EnemyHandlerKind.FireKeese:
                 var fireKeese = new FireKeeseCharacter { Name = $"FireKeese_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 fireKeese.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);

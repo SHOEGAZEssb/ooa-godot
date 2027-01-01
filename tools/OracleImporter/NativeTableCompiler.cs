@@ -242,6 +242,10 @@ internal static partial class NativeIndexCompiler
             "warpTransition6@substate1", "warpTransition6@substate2", "wildTokayObjectTable@tokayOnBothSides",
         ] :
         [
+            "enemyCode4b", "partCode2a", "orbMovementScript", "enemyCode75", "partCode3a", "partCode3a@table_6df8", "vire_batForm_updateZPos@zVals",
+            "vire_mainForm_state9@behaviourTable", "vire_spawnOutsideCamera@spawnPositions",
+            "enemyCode7d@table_7828", "enemyCode7d@subid1@table_78f6", "enemyCode7d@subid2@table_79d9", "table_7afe",
+            "partCode0a@subid4@crackedTileTable",
             "D3StatuePuzzleCheck", "dragonKey", "enemyCode4d@state_uninitialized", "func_6744", "flyingTile_layoutData@subid3",
             "interactionCode1d@state0@rupeeRoomTable", "interactionCode1d@state1@chosenRupeeVal",
             "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "hardOre", "mtCuccoBananaTree", "oamData48000",
@@ -252,6 +256,7 @@ internal static partial class NativeIndexCompiler
             "simpleScript_creatingBridgeToNatzu", "rosaHidingScript_firstEncounterIntro",
             "staticGashaSeed", "underwaterGashaSeed", "staticHeartPiece", "table_675a",
             "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43",
+            "trampoline_group4Roomb4", "trampoline_group4Roomc1", "trampoline_group4Roomc2", "trampoline_group4Roomd3",
             "updateTextbox@standardTextStatef",
         ];
         foreach (string name in shared.Concat(gameSpecific))

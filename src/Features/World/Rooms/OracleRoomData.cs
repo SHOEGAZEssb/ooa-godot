@@ -453,7 +453,7 @@ public sealed class OracleRoomData
         return rendered.GetPixel(point.X, point.Y);
     }
 
-    internal byte GetBackgroundSubtileForValidation(int tileX, int tileY)
+    internal byte GetBackgroundSubtile(int tileX, int tileY)
     {
         if (tileX < 0 || tileX >= WidthInTiles * 2 ||
             tileY < 0 || tileY >= HeightInTiles * 2)
@@ -471,7 +471,7 @@ public sealed class OracleRoomData
         return _mappings[GetRenderedMetatile(index) * 8 + quarter];
     }
 
-    internal byte GetBackgroundAttributeForValidation(int tileX, int tileY)
+    internal byte GetBackgroundAttribute(int tileX, int tileY)
     {
         if (tileX < 0 || tileX >= WidthInTiles * 2 ||
             tileY < 0 || tileY >= HeightInTiles * 2)
@@ -1267,6 +1267,24 @@ public sealed class OracleRoomData
             _positionVisualOverrides.Remove(index);
         }
         Redraw(animationTick);
+    }
+
+    internal byte[] ReadBackgroundMappingRectangle(Vector2I topLeft, int width, int height)
+    {
+        if (width <= 0 || height <= 0 || topLeft.X < 0 || topLeft.Y < 0 ||
+            topLeft.X % 8 != 0 || topLeft.Y % 8 != 0 ||
+            topLeft.X + width * 8 > Width || topLeft.Y + height * 8 > Height)
+            throw new ArgumentOutOfRangeException(nameof(topLeft));
+        var pairs = new byte[width * height * 2];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            int tileX = topLeft.X / 8 + x, tileY = topLeft.Y / 8 + y;
+            int destination = (y * width + x) * 2;
+            pairs[destination] = GetBackgroundSubtile(tileX, tileY);
+            pairs[destination + 1] = GetBackgroundAttribute(tileX, tileY);
+        }
+        return pairs;
     }
 
     /// <summary>drawRectangleToVramTiles writes tile/attribute pairs, including partial metatiles.</summary>

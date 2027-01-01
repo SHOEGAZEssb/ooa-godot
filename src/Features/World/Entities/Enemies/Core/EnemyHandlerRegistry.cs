@@ -179,7 +179,9 @@ internal sealed class EnemyHandlerRegistry
         "mothula" => EnemyHandlerKind.Mothula,
         "agunima" => EnemyHandlerKind.Agunima,
         "syger" => EnemyHandlerKind.Syger,
+        "vire" => EnemyHandlerKind.Vire,
         "digdogger" => EnemyHandlerKind.Digdogger,
+        "manhandla" => EnemyHandlerKind.Manhandla,
         "magunesu" => EnemyHandlerKind.Magunesu,
         "armos-puzzle" => EnemyHandlerKind.ArmosPuzzle,
         "wall-flame-shooter" => EnemyHandlerKind.WallFlameShooter,
@@ -302,7 +304,7 @@ internal sealed record EnemyHandlerDescriptor(
         // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
         Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula or
             EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap or
-            EnemyHandlerKind.Syger or EnemyHandlerKind.Digdogger or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
+            EnemyHandlerKind.Syger or EnemyHandlerKind.Vire or EnemyHandlerKind.Digdogger or EnemyHandlerKind.Manhandla or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or
             EnemyHandlerKind.Beamos or EnemyHandlerKind.DekuScrub);
@@ -389,7 +391,9 @@ internal enum EnemyHandlerKind
     Mothula,
     Agunima,
     Syger,
+    Vire,
     Digdogger,
+    Manhandla,
     Magunesu,
     ArmosPuzzle,
     WallFlameShooter,

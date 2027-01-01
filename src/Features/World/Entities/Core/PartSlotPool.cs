@@ -17,7 +17,7 @@ internal sealed class PartSlotPool(OracleRuntimeState? memory = null) : ObjectSl
         if (memory is not null && entity is (GroundButtonRoomEntity or DungeonSwitchRoomEntity or FallingBoulderRoomEntity or DetectionHelperRoomEntity or OwlStatueRoomEntity or DungeonOrbRoomEntity or MoonlitGrottoCrystalRoomEntity or
             LightableTorchRoomEntity or DarkRoomHandlerRoomEntity or SeedOnTreeRoomEntity or
             RespawnableBushRoomEntity or ItemDropRoomEntity { AllocatedByGetFreePartSlot: true } or
-            EnemySwordRoomEntity or EnemyArrowRoomEntity or WallArrowShooterRoomEntity or
+            EnemySwordRoomEntity or EnemyArrowRoomEntity or WallArrowShooterRoomEntity or CannonArrowShooterRoomEntity or
             ZoraFireRoomEntity or StalfosBoneRoomEntity or ShootingGalleryBallRoomEntity or BeamosBeamRoomEntity or
             GoronBombRoomEntity or MovingOrbRoomEntity or ShadowHagShadowRoomEntity or DialogueFixedEffectRoomEntityAdapter<SubterrorDirtEffect> or
             RotatableSeedThingRoomEntity or SeedReflectorChildRoomEntity or MoblinBoomerangRoomEntity or WizzrobeProjectileRoomEntity or

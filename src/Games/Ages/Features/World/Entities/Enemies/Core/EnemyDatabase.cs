@@ -22,7 +22,6 @@ public sealed class EnemyDatabase
     internal EnemyProjectileVisualRecord MoblinBoomerang { get; }
     internal EnemyProjectileVisualRecord LynelBeam => EnemyWeaponTables.For(AssetRoot).LynelBeam;
     internal EnemyProjectileVisualRecord CandleFlame { get; }
-    internal EnemyProjectileVisualRecord VireProjectile { get; }
     internal IReadOnlyDictionary<int, Color[]> ColorChangingGelPalettes =>
         _colorChangingGelPalettes;
     internal EnemyHandlerRegistry EnemyHandlers { get; }
@@ -195,24 +194,6 @@ public sealed class EnemyDatabase
         }
         CandleFlame = new(AssetRoot, [firstFlame.RequiredString(1)], firstFlame.UnsignedDecimal(2), firstFlame.UnsignedDecimal(3),
             firstFlame.Boolean01(4), flameAnimations);
-
-        var vireShots = GeneratedTable.Load(AssetRoot + "effects/vire_projectile.tsv",
-            new GeneratedTableSchema("PART_VIRE_PROJECTILE $3a", GeneratedTableKeySemantics.Unique,
-                ["animation-index", "sprite", "tile-base", "palette", "source-grayscale-inverted", "animation", "source"],
-                ["animation-index"], headerRequired: true));
-        if (vireShots.Rows.Count != 2) throw new InvalidOperationException("PART$3a requires two animations, including part1c fallthrough.");
-        var firstShot = vireShots.Rows[0];
-        string[] shotAnimations = new string[2];
-        for (int i = 0; i < 2; i++)
-        {
-            var row = vireShots.Rows[i];
-            if (row.UnsignedDecimal(0) != i || row.RequiredString(1) != firstShot.RequiredString(1) ||
-                row.UnsignedDecimal(2) != firstShot.UnsignedDecimal(2) || row.UnsignedDecimal(3) != firstShot.UnsignedDecimal(3) ||
-                row.Boolean01(4) != firstShot.Boolean01(4)) throw row.Invalid(0, "ordered PART$3a animations with matching graphics");
-            shotAnimations[i] = row.RequiredString(5);
-        }
-        VireProjectile = new(AssetRoot, [firstShot.RequiredString(1)], firstShot.UnsignedDecimal(2), firstShot.UnsignedDecimal(3),
-            firstShot.Boolean01(4), shotAnimations);
 
         Color[,] colorGelPalette = OracleGraphicsData.LoadPalette(
             AssetRoot + "objects/color_changing_gel_palette.bin",

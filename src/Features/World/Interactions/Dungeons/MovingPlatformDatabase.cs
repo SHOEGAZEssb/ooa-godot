@@ -14,7 +14,7 @@ internal sealed class MovingPlatformDatabase
 
         var table = GeneratedTable.Load(AssetRoot + "objects/moving_platform_scripts.tsv",
             new GeneratedTableSchema("moving platform mini-scripts", GeneratedTableKeySemantics.Unique,
-                ["dungeon", "script", "commands", "source", "start-address"], ["dungeon", "script"], headerRequired: true));
+                ["dungeon", "script", "commands", "source", "start-address", "entry-index"], ["dungeon", "script"], headerRequired: true));
         foreach (var row in table.Rows)
         {
             var commands = Array.ConvertAll(row.RequiredString(2).Split(','), encoded =>
@@ -27,10 +27,12 @@ internal sealed class MovingPlatformDatabase
                 if (command.Opcode is not (0x00 or 0x03 or 0x04 or 0x08 or 0x09 or 0x0a or 0x0b) ||
                     command.Opcode == 4 && command.Operand >= commands.Length)
                     throw row.Invalid(2, "supported source commands and valid jump destinations");
+            int entry = row.HexByte(5);
+            if (entry >= commands.Length) throw row.Invalid(5, "a valid native script entry index");
             // RoomSession uses -1 for the ROM's non-dungeon selector $ff.
             int dungeon = row.HexByte(0);
             _scripts.Add((dungeon == byte.MaxValue ? -1 : dungeon, row.HexByte(1)),
-                new MovingPlatformScript(commands, row.RequiredString(3), row.HexWord(4)));
+                new MovingPlatformScript(commands, row.RequiredString(3), row.HexWord(4), entry));
         }
         var sizes = GeneratedTable.Load(AssetRoot + "objects/moving_platform_sizes.tsv",
             new("moving platform sizes", GeneratedTableKeySemantics.Unique,
@@ -58,4 +60,4 @@ internal sealed class MovingPlatformDatabase
 
 internal readonly record struct MovingPlatformSize(Vector2 Radii, int Speed, DungeonInteractionVisual Visual);
 internal readonly record struct MovingPlatformCommand(int Opcode, int Operand);
-internal readonly record struct MovingPlatformScript(IReadOnlyList<MovingPlatformCommand> Commands, string Source, int NativeStartAddress);
+internal readonly record struct MovingPlatformScript(IReadOnlyList<MovingPlatformCommand> Commands, string Source, int NativeStartAddress, int EntryIndex);

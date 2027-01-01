@@ -27,6 +27,10 @@ on showtextlowindex group=Text
 on showtextnonexitable,showtextnonexitablelowindex host=NativeYield handler=@locked
 on spawninteraction,spawnitem,xorcfc0bit host=NativeYield
 
+table cutscenes/tarm_stairs
+on settilehere host=Default
+use scripts:tarmArmosUnlockingStairsScript
+
 table cutscenes/jewel_gate
 use scripts:jewelHelperScript_insertedJewel
 use scripts:jewelHelperScript_insertedAllJewels
@@ -97,6 +101,44 @@ use dungeonScripts:dancingDragonScript_bridgeInB2
 use dungeonScripts:unicornsCaveScript_spawnBossKey
   at 1 handler=SpawnBossKey
 use dungeonScripts:unicornsCaveScript_dropMagnetBallAfterDarknutKill
+use dungeonScripts:dungeonScript_spawnKeyOnMagnetBallToButton
+  at 2 handler=SpawnSmallKey
+use dungeonScripts:ancientRuinsScript_spawnStaircaseUp1FTopLeftRoom
+  at 2 actor=DungeonScript
+use dungeonScripts:createWallUpStaircaseAndSetOtherRoomFlag as=ancientRuinsScript_spawnStaircaseUp1FTopLeftRoom
+  at 5 handler=WriteWallUpstairs
+use dungeonScripts:ancientRuinsScript_spawnStaircaseUp1FTopMiddleRoom
+  at 2 actor=DungeonScript
+use dungeonScripts:createWallUpStaircaseAndSetOtherRoomFlag as=ancientRuinsScript_spawnStaircaseUp1FTopMiddleRoom
+  at 5 handler=WriteWallUpstairs
+use dungeonScripts:ancientRuinsScript_4c50
+  at 0 actor=DungeonScript
+use dungeonScripts:loopCheckToggleBlocks as=ancientRuinsScript_4c50
+use dungeonScripts:ancientRuinsScript_5TorchesMovingPlatformsRoom
+  at 3 actor=DungeonScript
+use dungeonScripts:createWallUpStaircaseAndSetOtherRoomFlag as=ancientRuinsScript_5TorchesMovingPlatformsRoom
+  at 5 handler=WriteWallUpstairs
+use dungeonScripts:ancientRuinsScript_roomWithJustRopesSpawningButton
+use dungeonScripts:ancientRuinsScript_randomButtonRoom
+  at 1 handler=@literal group=Count3
+  at 5 handler=WriteUpstairs
+use dungeonScripts:ancientRuinsScript_1FTopRightTrapButtonRoom
+use dungeonScripts:ancientRuinsScript_crystalTrapRoom
+  at 1 host=Default handler=-
+use scripts2:startCrystalTrapRoomSequence as=ancientRuinsScript_crystalTrapRoom
+  at 0,1,4,7,10,13 host=NativeYield handler=SpawnCrystalTrapInteraction:{a}:{b}:{c}:{d}
+use dungeonScripts:ancientRuinsScript_spawnChestAfterCrystalTrapRoom
+use dungeonScripts:ancientRuinsScript_UShapePitToMagicBoomerangOrb
+  at 0 actor=DungeonScript
+use dungeonScripts:loopCheckToggleBlocks as=ancientRuinsScript_UShapePitToMagicBoomerangOrb
+use dungeonScripts:ancientRuinsScript_4F3OrbsRoom
+  at 0 actor=DungeonScript
+use dungeonScripts:loopCheckToggleBlocks as=ancientRuinsScript_4F3OrbsRoom
+use dungeonScripts:ancientRuinsScript_spawnStairsLeadingToBoss
+  at 7 handler=WriteDownstairs
+use dungeonScripts:ancientRuinsScript_spawnHeartContainerAndStairsUp
+  at 6 handler=WriteWallUpstairs
+use dungeonScripts:spawnHeartContainerCenterOfRoom as=ancientRuinsScript_spawnHeartContainerAndStairsUp
 
 table cutscenes/enemy_clear_chest_commands
 use commonScripts:createChestWhenNoEnemiesScript

@@ -219,6 +219,61 @@ internal sealed partial class NativeRomAssets
             else Effects("lynel-beam", "effects", 0x66);
         }
 
+        PartRecord("vire-projectile", "part-data", 0x3a, "partData+$01d0");
+        start = _symbols["partCode3a"];
+        Profile("vire-projectile", "state-profile", PartSource + "vireProjectile.s:state-entry-operands",
+            B(0x155), B(0x158), B(0x15c), B(0xcb), B(0xcd), B(0x122), B(0x16e), B(0x174));
+        start = _symbols["partCode3a"];
+        Profile("vire-projectile", "speeds", PartSource + "vireProjectile.s:func_6e5d/func_6e2f/@fimc_6d5e",
+            B(0x19a), B(0x1a0), B(0x1a6), B(0x16c), B(0x172), B(0x178), B(0xa6), B(0xac), B(0xb2));
+        Stream("vire-projectile", "split-angles", PartSource + "vireProjectile.s:@table_6df8",
+            "partCode3a@table_6df8", 5);
+        Effects("vire-projectile", "collision-effects", _ages ? 0x76 : 0x71);
+        Active("vire-projectile", "active-collisions", 0x3a, ":partActiveCollisions+$00e8", part: true);
+        Stream("vire-projectile", "boundary-offsets", PartSource + "commonCode.s:partCommon_anglePositionOffsets",
+            "partCommon_anglePositionOffsets", 8, pairs: true);
+
+        Stream("vire", "behaviors", EnemySource + "vire.s:@behaviourTable",
+            "vire_mainForm_state9@behaviourTable", 16);
+        Stream("vire", "spawn-positions", EnemySource + "vire.s:@spawnPositions",
+            "vire_spawnOutsideCamera@spawnPositions", 24);
+        Stream("vire", "bat-z", EnemySource + "vire.s:@zVals",
+            "vire_batForm_updateZPos@zVals", 8);
+        start = _symbols["enemyCode75"];
+        int V(int offset) => B(offset + (_ages ? 0 : (offset >= 0x125 ? 1 : 0) + (offset >= 0x468 ? 1 : 0)));
+        Profile("vire", "state-profile", EnemySource + "vire.s:state-entry-operands",
+            V(0x78), V(0x125), V(0x96), V(0xfd), V(0x179), V(0x1bf), V(0x233), V(0x240), V(0x2f8), V(0x349), V(0x38c),
+            V(0x399), V(0x3ae), V(0x3da), V(0x416), V(0x453), V(0x468), V(0x5e4), V(0x4ba), V(0x5aa), V(0x562),
+            V(0x577), V(0x579), V(0x540), V(0x546), V(0x54b), V(0x550), V(0x316), V(0x31b), V(0x431), V(0x4a0),
+            V(0x4b2), V(0x4c1), V(0x17d), V(0x18a), V(0x2ac), V(0x2db), V(0x59b), V(0x589), V(0x442));
+        start = _symbols["enemyCode75"];
+        Profile("vire", "bat-offsets", EnemySource + "vire.s:vire_mainForm_stateF@initBat",
+            V(0x372), V(0x1c4));
+        Effects("vire", "collision-effects", _ages ? 0x46 : 0x45);
+        Active("vire", "active-collisions", 0x75, ":enemy$75");
+
+        Table("metadata/vire_behavior_tables", rows.ToString());
+        rows.Clear().Append(EnemyHeader);
+
+        start = _symbols["enemyCode4b"];
+        Profile("ball-chain", "state-profile", EnemySource + "ballAndChainSoldier.s;object_code/common/parts/spikedBall.s",
+            B(0x2c), B(0x4a), B(0x59), B(0xa2), -Operand("partCode2a", 0xfe), Operand("partCode2a", 0x6f),
+            Operand("partCode2a", 0xaa), Operand("partCode2a", 0xc0),
+            Operand("partCode2a", 0xc4) | Operand("partCode2a", 0xc7) << 8,
+            Operand("partCode2a", 0x12d), 1, Operand("partCode2a", 0x68), Operand("partCode2a", 0x6a),
+            Operand("partCode2a", 0x17));
+
+        PartRecord("spiked-ball", "part-data", 0x2a, "partData+$0150");
+
+        Effects("ball-chain", "collision-effects", _ages ? 0x37 : 0x35);
+        Active("ball-chain", "active-collisions", 0x4b, "");
+
+        Effects("spiked-ball", "collision-effects", PartMode(0x2a));
+        Active("spiked-ball", "active-collisions", 0x2a, "", part: true);
+
+        Table("metadata/ball_chain_behavior", rows.ToString());
+        rows.Clear().Append(EnemyHeader);
+
         const string scrub = EnemySource + "dekuScrub.s:";
         const string shot = PartSource + "dekuScrubProjectile.s:";
         Stream("deku-scrub", "aim", scrub + "dekuScrub_targetAngles", "dekuScrub_targetAngles", 32);
@@ -450,20 +505,6 @@ internal sealed partial class NativeRomAssets
         Active("candle", "active-collisions", 0x55, ":enemyActiveCollisions+$0154");
         PartRecord("candle", "flame-part-data", 0x36, "partData+$01b0");
 
-        PartRecord("vire-projectile", "part-data", 0x3a, "partData+$01d0");
-        start = _symbols["partCode3a"];
-        Profile("vire-projectile", "state-profile", PartSource + "vireProjectile.s:state-entry-operands",
-            B(0x155), B(0x158), B(0x15c), B(0xcb), B(0xcd), B(0x122), B(0x16e), B(0x174));
-        start = _symbols["partCode3a"];
-        Profile("vire-projectile", "speeds", PartSource + "vireProjectile.s:func_6e5d/func_6e2f/@fimc_6d5e",
-            B(0x19a), B(0x1a0), B(0x1a6), B(0x16c), B(0x172), B(0x178), B(0xa6), B(0xac), B(0xb2));
-        Stream("vire-projectile", "split-angles", PartSource + "vireProjectile.s:@table_6df8",
-            "partCode3a@table_6df8", 5);
-        Effects("vire-projectile", "collision-effects", 0x76);
-        Active("vire-projectile", "active-collisions", 0x3a, ":partActiveCollisions+$00e8", part: true);
-        Stream("vire-projectile", "boundary-offsets", PartSource + "commonCode.s:partCommon_anglePositionOffsets",
-            "partCommon_anglePositionOffsets", 8, pairs: true);
-
         start = _symbols["enemyCode3c"];
         Profile("bari", "state-profile", "object_code/ages/enemies/bari.s:state-entry-operands;constants/common/enemyCollisionModes.s;constants/common/itemCollisionTypes.s",
             B(0x56), B(0x7c), B(0x5d), B(0x94), B(0x128), B(0xa9), B(0xab), B(0x144), B(0x9c), B(0x156), 4, B(0xcb),
@@ -493,22 +534,6 @@ internal sealed partial class NativeRomAssets
         Profile("color-changing-gel", "color-rules", "object_code/ages/enemies/colorChangingGel.s:color-and-collision-operands",
             B(0x5f), B(0x134), B(0x129), floorBytes, B(0x145));
 
-        start = _symbols["enemyCode4b"];
-        Profile("ball-chain", "state-profile", EnemySource + "ballAndChainSoldier.s;object_code/common/parts/spikedBall.s",
-            B(0x2c), B(0x4a), B(0x59), B(0xa2), -Operand("partCode2a", 0xfe), Operand("partCode2a", 0x6f),
-            Operand("partCode2a", 0xaa), Operand("partCode2a", 0xc0),
-            Operand("partCode2a", 0xc4) | Operand("partCode2a", 0xc7) << 8,
-            Operand("partCode2a", 0x12d), 1, Operand("partCode2a", 0x68), Operand("partCode2a", 0x6a),
-            Operand("partCode2a", 0x17));
-
-        PartRecord("spiked-ball", "part-data", 0x2a, "partData+$0150");
-
-        Effects("ball-chain", "collision-effects", 0x37);
-        Active("ball-chain", "active-collisions", 0x4b, "");
-
-        Effects("spiked-ball", "collision-effects", 0x74);
-        Active("spiked-ball", "active-collisions", 0x2a, "", part: true);
-
         start = _symbols["enemyCode74"];
         Profile("smasher", "state-profile", "object_code/ages/enemies/smasher.s",
             B(0x3cf), B(0x197), S(0x1a4), B(0x1d2), B(0x2dc), B(0x300), SplitWord(0x308, 0x30b), SplitWord(0x33b,
@@ -528,24 +553,6 @@ internal sealed partial class NativeRomAssets
         Effects("smasher", "parent-collision-effects", 0x45);
         Effects("smasher", "ball-collision-effects", 0x63);
         Active("smasher", "active-collisions", 0x74, ":enemyActiveCollisions+$01d0");
-
-        Stream("vire", "behaviors", EnemySource + "vire.s:@behaviourTable",
-            "vire_mainForm_state9@behaviourTable", 16);
-        Stream("vire", "spawn-positions", EnemySource + "vire.s:@spawnPositions",
-            "vire_spawnOutsideCamera@spawnPositions", 24);
-        Stream("vire", "bat-z", EnemySource + "vire.s:@zVals",
-            "vire_batForm_updateZPos@zVals", 8);
-        start = _symbols["enemyCode75"];
-        Profile("vire", "state-profile", EnemySource + "vire.s:state-entry-operands",
-            B(0x78), B(0x125), B(0x96), B(0xfd), B(0x179), B(0x1bf), B(0x233), B(0x240), B(0x2f8), B(0x349), B(0x38c),
-            B(0x399), B(0x3ae), B(0x3da), B(0x416), B(0x453), B(0x468), B(0x5e4), B(0x4ba), B(0x5aa), B(0x562),
-            B(0x577), B(0x579), B(0x540), B(0x546), B(0x54b), B(0x550), B(0x316), B(0x31b), B(0x431), B(0x4a0),
-            B(0x4b2), B(0x4c1), B(0x17d), B(0x18a), B(0x2ac), B(0x2db), B(0x59b), B(0x589), B(0x442));
-        start = _symbols["enemyCode75"];
-        Profile("vire", "bat-offsets", EnemySource + "vire.s:vire_mainForm_stateF@initBat",
-            B(0x372), B(0x1c4));
-        Effects("vire", "collision-effects", 0x46, "mode$46");
-        Active("vire", "active-collisions", 0x75, ":enemy$75");
 
         start = _symbols["enemyCode1c"];
         Profile("iron-mask", "state", "object_code/ages/enemies/ironMask.s:state-operands",

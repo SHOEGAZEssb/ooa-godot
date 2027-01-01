@@ -68,8 +68,8 @@ public partial class ValidationRoot
             LoadValidationRoom(4,room); _entities.Clear();
             var position = new Godot.Vector2(24,24);
             byte[] Snapshot() => Enumerable.Range(0,4).SelectMany(i => new byte[] {
-                _currentRoom.GetBackgroundSubtileForValidation(2+i%2,2+i/2),
-                _currentRoom.GetBackgroundAttributeForValidation(2+i%2,2+i/2) }).ToArray();
+                _currentRoom.GetBackgroundSubtile(2+i%2,2+i/2),
+                _currentRoom.GetBackgroundAttribute(2+i%2,2+i/2) }).ToArray();
             _currentRoom.SetPositionTileAndCollision(position,0x1d,null,0);
             byte[] block = Snapshot();
             byte blockCollision = _currentRoom.GetTerrainInfo(position).Collision;

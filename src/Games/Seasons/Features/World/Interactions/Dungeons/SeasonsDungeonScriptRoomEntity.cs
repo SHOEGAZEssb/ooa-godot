@@ -7,7 +7,7 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
         source.Id, source.SubId, source.Y, source.X, DungeonObjectCondition.Always, source.Source), scripts.Commands(entry), torches)
 {
     private const byte Floor = 0xa0, Upstairs = 0x44, Downstairs = 0x45, EssenceDoorPosition = 0x07;
-    private const byte SouthStairs = 0x50;
+    private const byte SouthStairs = 0x50, WallUpstairs = 0x46;
     // scriptHelp.D4spawnBridgeB2 passes BC=$0601 and E=$59 to createBridgeSpawner.
     private static readonly BridgeSpawnerSpawn BasementBridge = new(0x59, 6, 1);
     public override bool MemoryEquals(string binding, int value) => binding switch
@@ -16,17 +16,67 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
         _ => base.MemoryEquals(binding, value)
     };
 
+    public override int ReadMemory(string binding) => binding == "$cfc1" ? Owner.RuntimeState.ReadWramByte(0xcfc1) : base.ReadMemory(binding);
+
     public override void WriteMemory(string binding, int value)
     {
         if (binding == "PitSpreaderStart") Owner.RuntimeState.SetWramByte(HallwayFloorTrap.StartSignal, checked((byte)value));
         else base.WriteMemory(binding, value);
     }
 
+    protected override (RoomSession Rooms, RoomEntityManager Entities) ScriptTileRoom => (rooms, Owner);
+
+    public override void SpawnItem(CutsceneSpawnItemCommand item)
+    {
+        var treasure = Owner.Treasures.GetObject(item.TreasureId, item.Parameter);
+        Owner.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromNativeObject(room, source.Address,
+            (int)ScriptPosition.Y, (int)ScriptPosition.X, treasure, source.Source));
+    }
+
     public override void RunNativeHandler(string handler)
     {
+        if (handler.StartsWith("SpawnCrystalTrapInteraction:", StringComparison.Ordinal))
+        {
+            var args = handler.Split(':').Skip(1).Select(value => Convert.ToInt32(value, 16)).ToArray();
+            if (!Owner.InteractionSlotAvailable) return;
+            var instruction = source.FreshInteraction(args[0], args[1], args[2], args[3]);
+            Owner.AddEntity(instruction.Id == 0x65
+                ? new AncientRuinsCrystalTrap(Owner, room, instruction.SubId)
+                : common.TryCreateStreamInteraction(instruction, room, default, TorchState ?? throw UnsupportedCommand(handler))
+                    ?? throw UnsupportedCommand(handler));
+            return;
+        }
         switch (handler)
         {
             case "WriteFloor": SetTileHere(Floor); break;
+            case "WriteWallUpstairs": SetTileHere(WallUpstairs); break;
+            case "D6setFlagBit7InRoomWithLowIndexInAngle":
+                rooms.SaveData.SetRoomFlag(4, ScriptAngle, OracleSaveData.RoomFlag80);
+                break;
+            case "D6setFlagBit7InFirst4FRoom":
+                rooms.SaveData.SetRoomFlag(4, 0xd4, OracleSaveData.RoomFlag80);
+                break;
+            case "D6getRandomButtonResult":
+                Owner.RuntimeState.SetWramByte(0xcfc1, (byte)(Owner.ActiveTriggers == 0 ? 0 : (Owner.FrameCounter & 1) + 1));
+                break;
+            case "D6RandomButtonSpawnRopes": SpawnRandomRopes(); break;
+            case "D6spawnFloorDestroyerAndEscapeBridge":
+                if (Owner.PartSlotAvailable)
+                {
+                    Owner.AddEntity(new AncientRuinsFloorTrap(Owner, rooms));
+                    Owner.TryCreateBridgeSpawner(new(0x14, 6, 3));
+                }
+                break;
+            case "D6spawnChestAfterCrystalTrapRoom_body":
+                Owner.RuntimeState.SetWramByte(0xcfd0, 0);
+                rooms.SaveData.SetRoomFlag(room.Group, (room.Id + 1) & 0xff, OracleSaveData.RoomFlagItem, false);
+                break;
+            case "D6setFlagBit7InLast4FRoom":
+                rooms.SaveData.SetRoomFlag(4, 0xd3, OracleSaveData.RoomFlag80);
+                break;
+            case "toggleBlocksInAngleBitsHit":
+                Owner.WriteActiveTriggers((byte)((Owner.RuntimeState.ReadField("wToggleBlocksState") & ScriptAngle) == ScriptAngle ? 1 : 0));
+                break;
             case "WriteUpstairs": SetTileHere(Upstairs); break;
             case "WriteDownstairs": SetTileHere(Downstairs); break;
             case "WriteSouthStairs": SetTileHere(SouthStairs); break;
@@ -63,6 +113,29 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
                 }
                 break;
             default: base.RunNativeHandler(handler); break;
+        }
+    }
+
+    private void SpawnRandomRopes()
+    {
+        var source = new EnemyCombatSourceDescriptor(room.AssetRoot, EnemyId.Rope, 1,
+            ObjectCollisionDatabase.For(room.AssetRoot).EnemyMode(EnemyId.Rope), 0, 0, "scriptHelp.D6RandomButtonSpawnRopes");
+        for (int i = 0; i < 6; i++)
+        {
+            if (Owner.TryAllocateEnemy(slot =>
+            {
+                // The native helper draws Y first; rejected row 8 consumes
+                // no X draw. Only a clear collision byte admits the spawn.
+                byte position;
+                do
+                {
+                    int y;
+                    do y = (Owner.Random.Next().Value & 7) + 1; while (y == 8);
+                    int x = (Owner.Random.Next().Value & 7) + 3;
+                    position = (byte)(y << 4 | x);
+                } while (room.ReadNativeCollisionByte(position, Owner.RuntimeState) != 0);
+                return common.CreateNativeEnemy(source, room, OracleRoomData.MetatileCenter(position), $"D6Rope_{slot}");
+            }, 1) is null) return;
         }
     }
 

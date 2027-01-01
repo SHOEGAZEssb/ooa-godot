@@ -22,13 +22,11 @@ internal sealed class EnemyBehaviorTables
     }
     internal EnemyWeaponTables Weapons { get; }
     internal IReadOnlyList<EnemyBehaviorValue> Gibdo => Weapons.Gibdo;
-    internal BallChainBehaviorProfile BallChain { get; }
+    internal BallChainBehaviorProfile BallChain => BallChainData.For(_assetRoot);
     internal SmasherBehaviorProfile Smasher { get; }
     internal BariBehaviorProfile Bari { get; }
     internal CandleBehaviorProfile Candle { get; }
-    internal VireProjectileProfile VireProjectile { get; }
     internal WallArrowShooterProfile WallArrowShooter { get; }
-    internal VireBehaviorProfile Vire { get; }
     internal IReadOnlyList<EnemyBehaviorValue> KeeseFireCollisionEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> GibdoCollisionEffects => Weapons.GibdoCollisionEffects;
     internal IReadOnlyList<EnemyBehaviorValue> GibdoActiveCollisions => Weapons.GibdoActiveCollisions;
@@ -294,14 +292,6 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "color-changing-gel", "random-colors", 8),
             values);
 
-        BallChain = new(
-            TakeValues(groups, "ball-chain", "state-profile", 14),
-            TakeValues(groups, "spiked-ball", "part-data", 8),
-            TakeValues(groups, "ball-chain", "collision-effects", 32),
-            TakeValues(groups, "ball-chain", "active-collisions", 32),
-            TakeValues(groups, "spiked-ball", "collision-effects", 32),
-            TakeValues(groups, "spiked-ball", "active-collisions", 32));
-
         Smasher = new(
             TakeValues(groups, "smasher", "state-profile", 20),
             TakeValues(groups, "smasher", "death-profile", 1),
@@ -320,18 +310,10 @@ internal sealed class EnemyBehaviorTables
         Candle = new(TakeValues(groups, "candle", "state-profile", 12),
             TakeValues(groups, "candle", "collision-effects", 32), TakeValues(groups, "candle", "explosion-collision-effects", 32),
             TakeValues(groups, "candle", "active-collisions", 32), TakeValues(groups, "candle", "flame-part-data", 8));
-        VireProjectile = new(TakeValues(groups, "vire-projectile", "part-data", 8),
-            TakeValues(groups, "vire-projectile", "state-profile", 8), TakeValues(groups, "vire-projectile", "speeds", 9),
-            TakeValues(groups, "vire-projectile", "split-angles", 5), TakeValues(groups, "vire-projectile", "collision-effects", 32),
-            TakeValues(groups, "vire-projectile", "active-collisions", 32), TakePairs(groups, "vire-projectile", "boundary-offsets", 8));
         WallArrowShooter = new(TakeValues(groups, "wall-arrow-shooter", "part-data", 8),
             TakeValues(groups, "wall-arrow-shooter", "state-profile", 3),
             TakePairs(groups, "wall-arrow-shooter", "spawn-offsets", 4));
-        Vire = new(TakeValues(groups, "vire", "state-profile", 40),
-            TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
-            TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
-            TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2384;
+        const int expectedRows = 1978;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(
@@ -403,7 +385,7 @@ internal sealed class EnemyBehaviorTables
         return values;
     }
 
-    private static EnemyBehaviorPair[] TakePairs(
+    internal static EnemyBehaviorPair[] TakePairs(
         Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups,
         string owner,
         string table,
