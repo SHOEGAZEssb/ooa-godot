@@ -43,7 +43,7 @@ jobs:
           - game: ages
             updates: 269495
           - game: seasons
-            updates: 193589
+            updates: 195000
     env:
       GAME: ${{ matrix.game }}
       UPDATES: ${{ matrix.updates }}
@@ -252,7 +252,7 @@ jobs:
           for side,path in (("native",base/"native/updates.jsonl"),("clone",base/"clone/clone-updates.jsonl")):
               if not path.exists() and not path.with_suffix(".jsonl.gz").exists(): continue
               result = []
-              for row in islice(read_updates(path,start_index=193575),14):
+              for row in islice(read_updates(path,start_index=193575),30):
                   state=row.get("state",row)
                   selected={}
                   for pool, slots in state.get("object_slots",{}).items():
