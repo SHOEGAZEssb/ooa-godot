@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 point + Vector2.Down * 8, new OracleRandom());
             enemy.UpdateFrame(_player.Position); // admit the source state0 before contact.
             var adapter = new OctorokRoomEntity(enemy,
-                database.EnemyHandlers.ResolveHandler(source).CombatSource(source, killableEnemyIndex: 1), _ => { });
+                database.EnemyHandlers.ResolveHandler(source).CombatSource(source, killableEnemyIndex: 1), _ => { }, _entities);
             int health = _player.HealthQuarters;
             adapter.HandleLinkContact(_player);
             FailIf(_player.HealthQuarters != health || _player.PendingContactDamageRaw != 0 ||

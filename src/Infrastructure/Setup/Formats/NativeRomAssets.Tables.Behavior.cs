@@ -377,13 +377,6 @@ internal sealed partial class NativeRomAssets
         Stream("boomerang-moblin", "route-counters", EnemySource + "boomerangMoblin.s:@counterVals",
             "enemyCode0a@counterVals", 4);
 
-        PartRecord("wall-arrow-shooter", "part-data", 0x25, "partData+$0128");
-        start = _symbols["partCode25"];
-        Profile("wall-arrow-shooter", "state-profile", "object_code/ages/parts/wallArrowShooter.s:partCode25",
-            B(0x2b), B(0x29), B(0x30));
-        Stream("wall-arrow-shooter", "spawn-offsets", "object_code/ages/parts/wallArrowShooter.s:table_6080",
-            "table_6080", 4, signed: true, pairs: true, fixedSource: true);
-
         Stream("giant-ghini-child", "spawn-offsets", "object_code/ages/enemies/giantGhiniChild.s:giantGhiniChild_spawnOffsets",
             "giantGhiniChild_spawnOffsets", 3, signed: true, pairs: true, order: [2, 1, 0]);
 

@@ -120,7 +120,7 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
         if (collisionType != _data.TorchItemCollision || !_initialized || _hit || _remaining != 0 || Finished ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds,hitbox)) return default;
         _hit = true;
-        return new(true,SeedHitResult.Activate,true);
+        return new(true,seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate,true);
     }
 
 

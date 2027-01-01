@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
                 (0, 0xa2, 1, 8), (0, 0xa2, 3, 3), (0, 0x26, 0, 4), (0, 0xb3, 0, 3),
                 (0, 0xc0, 0, 1), (0, 0xc1, 0, 2), (0, 0xc2, 0, 1), (0, 0x41, 0, 3), (0, 0x41, 1, 0),
                 (0, 0x68, 0, 3), (0, 0x62, 0, 1),
-                (0, 0x16, 0, 3), (0, 0x1e, 1, 1),
+                (0, 0x16, 0, 5), (0, 0x1e, 1, 1),
                 (0, 0x29, 0, 3), (0, 0x28, 0, 1), (0, 0x39, 0, 1), (0, 0x9d, 0, 2),
                 (0, 0x0a, 0, 2), (0, 0x27, 0, 2),
                 (0, 0xb9, 0, 2), (0, 0xb9, 1, 0), (0, 0xb9, 2, 2), (0, 0xb9, 3, 1),
@@ -64,7 +64,8 @@ public sealed partial class ValidationRoot
                         0x30 => actor is TektiteCharacter,
                         0x3a => actor is WaterTektiteCharacter,
                         0x41 => actor is CrowCharacter { InitializationPending: true, Visible: false, Record.SubId: 1 },
-                        0x48 when room == 0x16 && actor is null => false, // two reserved Sword Darknut slots precede the Crows.
+                        0x48 => actor is SwordEnemyCharacter { InitializationPending: true, Visible: false } darknut &&
+                            darknut.Record.SubId == native[at + 2] && darknut.Record.AssetRoot == s.Rooms.AssetRoot,
                         0x45 => actor is PincerCharacter,
                         0x53 => actor is DragonflyCharacter { InitializationPending: true, Visible: false },
                         0x1b => actor is SpinyBeetleCharacter { InitializationPending: true } beetle &&

@@ -151,7 +151,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
         if (!TakeSwordHit(origin, damage)) return false;
         // unlike this enemy's sword effect$0b, Somaria effect$2f writes the
         // ENEMYDMG_04 counters. Its handler still runs AI without recoil motion.
-        var profile = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).EnemySwordDamageProfiles[1];
+        var profile = CommonEnemyBehavior.Shared.EnemySwordDamageProfiles[1];
         InvincibilityCounter = profile.First;
         KnockbackCounter = profile.Second;
         KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), origin.Floor()) ^ ObjectAngle.HalfTurn;

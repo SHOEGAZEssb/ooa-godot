@@ -837,7 +837,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 throw new InvalidOperationException($"{source.Source}: {handler.Source} requires a native Octorok definition.");
             var octorok = new OctorokCharacter { Name = $"Octorok_{source.SubId:x2}_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
             octorok.Initialize(octorokRecord, room, position, owner.Random);
-            return new OctorokRoomEntity(octorok, handler.CombatSource(source,killableEnemyIndex), owner.OnSoundRequested);
+            return new OctorokRoomEntity(octorok, handler.CombatSource(source,killableEnemyIndex), owner.OnSoundRequested, owner);
         }
         if (handler.Handler == EnemyHandlerKind.Butterfly)
         {

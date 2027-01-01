@@ -8,7 +8,7 @@ internal sealed partial class WallArrowShooterRoomEntity : TransitionOffsetNode2
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
-    private readonly WallArrowShooterProfile _data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).WallArrowShooter;
+    private readonly WallArrowShooterProfile _data = CommonEnemyBehavior.Shared.WallArrowShooter;
     private readonly Func<EnemyArrowSpawn, bool> _shoot;
     internal int SubId { get; }
     internal int State { get; private set; }

@@ -3694,6 +3694,12 @@ public sealed partial class ValidationRoot
                 scent,
                 _activeGroup));
         _entities.AdvanceEntityFrames(update, _player);
+        _entities.ResolvePostObjectCollisions(_player);
+        // Native item collisions run after the item's own visit. The
+        // seed consumes the published hit on its following visit.
+        FailIf(!collided.HasPendingNativeCollision || struck.Health != 1,
+            "The original late Scent collision must publish the hit before the next item visit.");
+        _entities.AdvanceEntityFrames(update, _player);
         FailIf(
             collided.State != EmberState.Dissipating ||
             collided.ScentTarget is not null || struck.Health != 1 ||
@@ -4579,7 +4585,7 @@ public sealed partial class ValidationRoot
             octorok,
             database.EnemyHandlers.ResolveHandler(octorokSource)
                 .CombatSource(octorokSource, killableEnemyIndex: 1),
-            sounds.Add);
+            sounds.Add, _entities);
         int linkHealth = shieldPlayer.HealthQuarters;
         adapter.HandleLinkContact(shieldPlayer);
         adapter.HandleLinkContact(shieldPlayer);
@@ -4719,6 +4725,9 @@ public sealed partial class ValidationRoot
             octorokRoom,
             wallBumpStart,
             new OracleRandom());
+        // The native state-zero visit publishes HP before staging the
+        // fractional wall-bump pose used by this component fixture.
+        wallOctorok.UpdateFrame(shieldPlayer.Position);
         wallOctorok.SetStateForValidation(
             OctorokState.Walking,
             walkCounter: 10,
@@ -4856,7 +4865,7 @@ public sealed partial class ValidationRoot
         waterEnemy.SetStateForValidation(
             OctorokState.Standing, counter1: 1000);
         var waterAdapter = new OctorokRoomEntity(
-            waterEnemy, octorokCombat, _sound.PlaySound);
+            waterEnemy, octorokCombat, _sound.PlaySound, _entities);
         waterEnemy.UpdateFrame(_player.Position);
         FailIf(
             !waterEnemy.IsDead || !waterEnemy.DiedInHazard ||
@@ -4901,7 +4910,7 @@ public sealed partial class ValidationRoot
         holeEnemy.SetStateForValidation(
             OctorokState.Standing, counter1: 1000);
         var holeAdapter = new OctorokRoomEntity(
-            holeEnemy, octorokCombat, _sound.PlaySound);
+            holeEnemy, octorokCombat, _sound.PlaySound, _entities);
         int initialAnimationFrame = holeEnemy.CurrentAnimationFrame;
         int fallSounds =
             _sound.PlayRequestsFor(SoundId.SndFallInHole);

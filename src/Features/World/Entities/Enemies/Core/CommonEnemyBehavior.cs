@@ -20,6 +20,7 @@ internal sealed class CommonEnemyBehavior
     internal SandCrabBehaviorProfile SandCrab { get; }
     internal IReadOnlyList<EnemyBehaviorValue> DragonflyAngles { get; }
     internal PolsVoiceBehaviorProfile PolsVoice { get; }
+    internal WallArrowShooterProfile WallArrowShooter { get; }
 
     private CommonEnemyBehavior()
     {
@@ -66,6 +67,7 @@ internal sealed class CommonEnemyBehavior
         PolsVoice = new(values[0].Value, values[1].Value, values[2].Value, values[3].Value,
             values[4].Value, values[5].Value, values[6].Value, values[7].Value, values[8].Value,
             values[9].Value, values[10].Value, values[11].Value, values[12].Value, values);
+        WallArrowShooter = new(Values("wall-arrow-timing", 3), Pairs("wall-arrow-offsets", 4));
         if (groups.Count != 0)
             throw new InvalidOperationException($"{table.Path}: unclaimed common enemy profiles: {string.Join(", ", groups.Keys)}.");
     }

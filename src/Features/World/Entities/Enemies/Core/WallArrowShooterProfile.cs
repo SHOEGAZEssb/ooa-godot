@@ -2,7 +2,6 @@
 namespace Oracles;
 
 internal sealed record WallArrowShooterProfile(
-    IReadOnlyList<EnemyBehaviorValue> PartData,
     IReadOnlyList<EnemyBehaviorValue> State,
     IReadOnlyList<EnemyBehaviorPair> SpawnOffsets)
 {

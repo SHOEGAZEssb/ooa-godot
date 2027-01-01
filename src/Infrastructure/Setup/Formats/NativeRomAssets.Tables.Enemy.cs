@@ -96,6 +96,16 @@ internal sealed partial class NativeRomAssets
         Values("pols-voice", "polsVoice.s:state-entry-operands", PolsVoiceProfile());
         for (int i = 0; i < 4; i++)
             Row("dragonfly-angles", i, Operand("dragonfly_state1@angleVals", i), EnemySource + "dragonfly.s:dragonfly_state1@angleVals");
+        // The two wall-arrow handlers share these operands and offsets.
+        // CommonTable verifies both clean ROM extractions are identical.
+        const string arrowSource = "object_code/ages/parts/wallArrowShooter.s+object_code/seasons/parts/arrowShooter.s";
+        int[] timingOffsets = [0x2b, 0x29, 0x30];
+        for (int i = 0; i < timingOffsets.Length; i++)
+            Row("wall-arrow-timing", i, Operand("partCode25", timingOffsets[i]), arrowSource + ":partCode25");
+        string arrowOffsets = _ages ? "table_6080" : "table_6661";
+        for (int i = 0; i < 4; i++)
+            Row("wall-arrow-offsets", i, (sbyte)Operand(arrowOffsets, i * 2),
+                arrowSource + ":direction-offsets", (sbyte)Operand(arrowOffsets, i * 2 + 1));
         CommonTable("enemy_common_behavior", rows.ToString());
 
         rows.Clear().Append(EnemyHeader);

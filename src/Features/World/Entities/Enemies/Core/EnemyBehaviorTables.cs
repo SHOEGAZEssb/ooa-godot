@@ -26,7 +26,6 @@ internal sealed class EnemyBehaviorTables
     internal SmasherBehaviorProfile Smasher { get; }
     internal BariBehaviorProfile Bari { get; }
     internal CandleBehaviorProfile Candle { get; }
-    internal WallArrowShooterProfile WallArrowShooter { get; }
     internal IReadOnlyList<EnemyBehaviorValue> KeeseFireCollisionEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> GibdoCollisionEffects => Weapons.GibdoCollisionEffects;
     internal IReadOnlyList<EnemyBehaviorValue> GibdoActiveCollisions => Weapons.GibdoActiveCollisions;
@@ -310,10 +309,7 @@ internal sealed class EnemyBehaviorTables
         Candle = new(TakeValues(groups, "candle", "state-profile", 12),
             TakeValues(groups, "candle", "collision-effects", 32), TakeValues(groups, "candle", "explosion-collision-effects", 32),
             TakeValues(groups, "candle", "active-collisions", 32), TakeValues(groups, "candle", "flame-part-data", 8));
-        WallArrowShooter = new(TakeValues(groups, "wall-arrow-shooter", "part-data", 8),
-            TakeValues(groups, "wall-arrow-shooter", "state-profile", 3),
-            TakePairs(groups, "wall-arrow-shooter", "spawn-offsets", 4));
-        const int expectedRows = 1978;
+        const int expectedRows = 1963;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(

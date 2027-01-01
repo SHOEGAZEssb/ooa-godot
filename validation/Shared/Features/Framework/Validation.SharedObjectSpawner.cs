@@ -111,6 +111,8 @@ public sealed partial class ValidationRoot
                 (EnemyId.SandCrab, 0, EnemyHandlerKind.SandCrab, 0x90),
                 (EnemyId.FlyingTile, 0, EnemyHandlerKind.FlyingTile, 0x3a),
                 (0x4a, 0, EnemyHandlerKind.SwordEnemy, 0xb4), (0x4a, 1, EnemyHandlerKind.SwordEnemy, 0xb4),
+                (0x48, 0, EnemyHandlerKind.SwordEnemy, 0x9f), (0x48, 1, EnemyHandlerKind.SwordEnemy, 0x9f),
+                (0x4b, 0, EnemyHandlerKind.BallChainSoldier, 0xb5),
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
                 (0x31, 0, EnemyHandlerKind.Stalfos, 0xa8), (0x31, 2, EnemyHandlerKind.Stalfos, 0xa8),
