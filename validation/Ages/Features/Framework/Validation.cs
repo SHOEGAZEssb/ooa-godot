@@ -542,6 +542,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsJewelBridgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRoundJewelRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTarmJewelGateRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTarmWallPreloadRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAncientRuinsStaircasesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAncientRuinsMovingPlatformsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAncientRuinsVireRom, requiresRom: true, usesAgesFixture: false);

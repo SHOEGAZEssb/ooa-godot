@@ -41,8 +41,15 @@ internal sealed class SeasonsTarmRuinsPuzzle(SeasonsGameplaySession session, Nat
         _slot.Clear();
         Finished = true;
     }
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
-        ScreenTransitionPresentation.Hidden;
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        // The native incoming state-zero visit admits 6b:07 during
+        // scrolling. A non-winter or already solved wall deletes its
+        // physical slot on this same visit, not the following update.
+        if (source.SubId == SeasonalWall && NativeInitializationPending)
+            UpdateSeasonalWall();
+        return ScreenTransitionPresentation.Hidden;
+    }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (Finished) return;
