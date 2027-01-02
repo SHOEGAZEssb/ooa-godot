@@ -65,8 +65,13 @@ public sealed partial class ValidationRoot
                         FailIf(children.Count!=(child==0 ? 0 : 1) || entities.BoomerangParent.Active!=(parent!=0),context+": native parent/child lifetime differs.");
                         CompareParentAnimationPublicationRom(player,at=>native[at],context);
                         if (parent!=0)
+                        {
                             FailIf(entities.BoomerangParent.Counter!=native[parent+0x20] || entities.BoomerangParent.Parameter!=native[parent+0x21] ||
                                 entities.BoomerangParent.Controlling!=(native[parent+4]==2),context+": native parent control/animation differs.");
+                            foreach(string field in new[]{"wLinkTurningDisabled","wLinkImmobilized","wLinkAngle"})
+                                FailIf(rooms.RuntimeState.ReadField(field)!=native[rooms.RuntimeState.FieldAddress(field)],
+                                    context+$": native {field} publication differs.");
+                        }
                         if (child!=0)
                         {
                             var item=children.Single();

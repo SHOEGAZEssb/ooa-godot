@@ -16,8 +16,10 @@ internal static class ParentItemAnimationState
         parent.WriteChecked(0x3f, priority);
         // Sword, shovel and Shooter state zero use parentItemLoadAnimationAndIncState,
         // which locks turning until their own native parent retires.
-        if (id is ItemId.Sword or ItemId.Shovel or ItemId.Shooter)
+        if (id is ItemId.Sword or ItemId.Shovel or ItemId.Shooter or ItemId.Boomerang)
             SetTurningLocked(memory, slot, id, true);
+        if (id == ItemId.Boomerang)
+            memory.SetField("wLinkImmobilized", (byte)(memory.ReadField("wLinkImmobilized") | (1 << (slot - 2))));
     }
 
     // itemDisableLinkTurning/itemEnableLinkTurning update only the caller's slot bit.
@@ -46,6 +48,8 @@ internal static class ParentItemAnimationState
         // clearParentItemH releases its slot without clearing other parents
         // or the A-sensitive interaction's separate bit7 publication.
         memory.SetField("wLinkTurningDisabled", (byte)(memory.ReadField("wLinkTurningDisabled") & ~(1 << (slot - 2))));
+        if (id == ItemId.Boomerang)
+            memory.SetField("wLinkImmobilized", (byte)(memory.ReadField("wLinkImmobilized") & ~(1 << (slot - 2))));
     }
 
     internal static int SelectPage(OracleRuntimeState memory)

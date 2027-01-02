@@ -21,6 +21,9 @@ internal sealed class BoomerangParent(string root, OracleRuntimeState memory) : 
             ParentItemButtons.IsHeld(Memory, Slot, Input.IsActionPressed("attack"), Input.IsActionPressed("item")))
         {
             int angle = player.LinkMovementAngle;
+            // Seasons state2 redirects this exact input to the child and
+            // publishes the no-movement sentinel for Link before his pass.
+            Memory.SetField("wLinkAngle", 0xff);
             child.TargetAngle = (Memory.FrameCounter & 1) == 0 && angle < 0x80 ? angle : child.Angle;
             return true;
         }
