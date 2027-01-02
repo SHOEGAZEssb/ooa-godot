@@ -409,6 +409,8 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x3c, 6, 0x00);
             EnemySet(0x74, [0x00], "spr_syger_1,spr_syger_2,spr_syger_3", Sequence(6));
             EnemySet(0x75, 3, 0x00, 0x01);
+            EnemySet(0x77, [0x00, 0x01], "spr_frypolar_1,spr_frypolar_2", [0]);
+            EnemySet(0x7f, [0x00, 0x01, 0x02, 0x03, 0x04], "spr_medusahead_1,spr_medusahead_2,spr_medusahead_3", Sequence(5));
             EnemySet(0x06, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09], "spr_gleeok_1,spr_gleeok_2", Sequence(5));
             EnemySet(0x76, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
             EnemySet(0x7e, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
@@ -530,6 +532,26 @@ internal static partial class NativeIndexCompiler
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation);
             EnemySet(0x31, [0x00, 0x01, 0x02, 0x03], null, [0], [1]);
+
+            Table("objects/dungeon_frypolar_fire_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x3d), [null, "data/seasons/partAnimations.s:part3dAnimations"], [0, 1, 2]);
+
+            Table("objects/dungeon_frypolar_ice_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x3e), [null, "data/seasons/partAnimations.s:part3eAnimations"], [0, 1, 2, 3]);
+
+            Table("objects/dungeon_medusa_beam_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x44), [null, "data/seasons/partAnimations.s:part44Animations"], [0, 1]);
+
+            Table("objects/dungeon_medusa_stone_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x45), [null, "data/seasons/partAnimations.s:part45Animations"], [0, 1, 2, 3, 4]);
+
+            Table("objects/dungeon_medusa_projectile_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x46), [null, "data/seasons/partAnimations.s:part46Animations"], [0]);
 
             Table("effects/keese_fire", "sprite\ttile-base\tpalette\tframes\tradius\tdamage-quarters\tlink-invincibility\tlink-knockback\tshield-invincibility\tshield-knockback\tshield-sound\tanimation\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.EffectValue, F.EffectValue, F.Damage, F.EffectValue,

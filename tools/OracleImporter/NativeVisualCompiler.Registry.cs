@@ -161,6 +161,7 @@ internal static partial class NativeIndexCompiler
             Register(0x75, "vire");
             Register(0x06, "gleeok");
             Register(0x76, "poe-sister", 0x00, 0x01);
+            Register(0x77, "frypolar", 0x00, 0x01);
             Register(0x7e, "poe-sister", 0x00, 0x01);
             Register(0x7c, "digdogger");
             Register(0x7d, "manhandla");

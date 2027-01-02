@@ -268,6 +268,8 @@ internal static partial class NativeIndexCompiler
             "trampoline_group4Roomb4", "trampoline_group4Roomc1", "trampoline_group4Roomc2", "trampoline_group4Roomd3",
             "D7randomlyPlaceNonEnemyArmos_body@armosPositions",
             "enemyCode06@subid2@stateB@var03_01@table_6a54", "partCode43@table_7245",
+            "enemyCode77@state8@table_6169", "table_62c8", "table_6300", "table_633e", "table_6e10",
+            "enemyCode7f@table_7c04", "table_7edf",
             "table_5e6b", "table_5e73", "table_5e9b", "flags_5f35", "table_5f37",
             "table_601e", "table_6047", "seasonsTable_10_6c5b",
             "trampoline_group5Room37", "trampoline_group5Room38", "trampoline_group5Room3a",
