@@ -43,7 +43,7 @@ jobs:
           - game: ages
             updates: 269495
           - game: seasons
-            updates: 204000
+            updates: 208000
     env:
       GAME: ${{ matrix.game }}
       UPDATES: ${{ matrix.updates }}
@@ -253,7 +253,7 @@ jobs:
           failures = [v["update"] for k, v in logic.items() if k.startswith("first_") and
               k.endswith("_difference") and k != "first_capcom_logic_difference" and
               isinstance(v, dict) and type(v.get("update")) is int]
-          first = min(failures) if failures else 204000
+          first = min(failures) if failures else 208000
           start = max(0, first - 120)
           keys = ("enabled","id","subid","state","substate","counter1","counter2","direction","angle","x_fixed","y_fixed","z_fixed","speed","collision_type","collision_mode","hit_pending","var2a","health","invincibility_counter","knockback_angle","knockback_counter","collision_radius_y","collision_radius_x","related_obj1","related_obj2","visible","anim_counter","anim_parameter")
           for side,path in (("native",base/"native/updates.jsonl"),("clone",base/"clone/clone-updates.jsonl")):
