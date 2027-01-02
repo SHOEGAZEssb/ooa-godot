@@ -177,6 +177,14 @@ use dungeonScripts:explorersCryptScript_4FiresRoom_2
 use dungeonScripts:explorersCrypt_poeBeaten as=explorersCryptScript_4FiresRoom_2
 use scripts2:explorersCrypt_firesGoingOut_2 as=explorersCryptScript_4FiresRoom_2
 
+table cutscenes/witches_cutscene
+on asm15 handler=@helper
+on setcoords actor=Cutscene
+on showtextlowindex group=Count80
+on xorcfc0bit handler=XorSignal~@bit
+on createpuff host=NativeYield handler=CreatePuff
+use scripts:linkedCutsceneScript_witches1
+
 table cutscenes/enemy_clear_chest_commands
 use commonScripts:createChestWhenNoEnemiesScript
   at 1 actor=Chest

@@ -62,6 +62,14 @@ internal sealed partial record TasObjectSlots
             // flags remain independently selected by each source handler.
             bool outgoing = entities.IsOutgoingEntity(actor);
             int ordinaryEnabled = outgoing ? 2 : 1;
+            if (actor is SeasonsWitchesCutscene or CloakedWitch)
+            {
+                slot.SetAllocatedState(Byte(slot, 0), Byte(slot, 1), Byte(slot, 2), Byte(slot, 4));
+                slot.SetFixedXY(Word(slot, 0x0c), Word(slot, 0x0a));
+                slot.fields["substate"] = Byte(slot, 5);
+                slot.fields["counter1"] = Byte(slot, 6);
+                slot.fields["visible"] = actor is CloakedWitch { Visible: true };
+            }
             if (actor is FallingDownHoleRoomEntity && actor.PresentationNode is FallingDownHoleEffect fall)
             {
                 slot.SetAllocatedState((ordinaryEnabled) | (fall.Initialized ? 0x80 : 0), 0x0f,

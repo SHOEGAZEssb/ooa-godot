@@ -475,6 +475,10 @@ internal static partial class NativeIndexCompiler
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0xb0, 3), [null, "data/seasons/interactionAnimations.s:interactionb0Animations"], [2]);
 
+            Table("objects/dungeon_cloaked_witch_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0xbf), [null, "data/seasons/interactionAnimations.s:interactionbfAnimations"], [0, 1, 2]);
+
             Table("objects/dungeon_rites_witches_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0xb4), ["spr_twinrova_4", "data/seasons/interactionAnimations.s:interactionb4Animations"], [5, 6]);

@@ -18,6 +18,8 @@ internal static class SeasonsGlobalFlag
     internal const int DontDisplaySeasonInfo = 0x2f;
     internal const int GnarledKeyGiven = 0x18;
     internal const int GotMakuSeed = 0x19;
+    internal const int Witches1Seen = 0x1c;
+    internal const int Witches2Seen = 0x1d;
     internal const int ZeldaVillagersSeen = 0x1e;
     internal const int ZeldaKidnappedSeen = 0x1f;
     internal const int FlamesOfDestructionSeen = 0x20;

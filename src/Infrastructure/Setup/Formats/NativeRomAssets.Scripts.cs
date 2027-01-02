@@ -340,6 +340,7 @@ internal sealed partial class NativeRomAssets
                 case 0xde: Row("giveitem", A, B); break;
                 case 0xe3: Row("playsound", A); break;
                 case 0xe4: Row("setmusic", A); break;
+                case 0xe5: Row("setdisabledobjects", A); break;
                 case 0xe7: Row("settileat", A, B); break;
                 case 0xe8: Row("settilehere", A); break;
                 case 0xeb: Row("initcollisions"); break;

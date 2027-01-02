@@ -544,6 +544,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsTarmJewelGateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTarmWallPreloadRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAncientRuinsStaircasesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsFirstWitchCutscene, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAncientRuinsMovingPlatformsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsExplorersCryptMovingPlatformsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsAncientRuinsVireRom, requiresRom: true, usesAgesFixture: false);
