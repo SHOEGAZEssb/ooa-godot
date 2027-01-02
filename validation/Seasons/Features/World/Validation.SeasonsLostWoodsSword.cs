@@ -19,15 +19,21 @@ public sealed partial class ValidationRoot
                 s.Link.WarpTo(start);s.Link.Face(Vector2I.Up);
                 var native=new BraceletRom(s.Room,start,ObjectDirection.Up,s.Inventory.ActiveRing,game:OracleGame.Seasons);
                 native.LoadSave(s.Save);native.InitializeWalkingAnimation();
-                native.SetNativeByte(0xcc49,0);native.SetNativeByte(0xcc4c,0xc9);native.SetNativeByte(0xcd00,1);
-                native.ParseObjectAddress(0x6a33);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"),0);
+                native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"),0xc9);
+                native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"),1);
+                native.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(0,0xc9));
+                var placed=s.Entities.EntityAdapters<SeasonsLostWoodsSwordRoomEntity>().Single();
+                int page=Enumerable.Range(1,15).Single(i=>native[0xd041+i*256]==0x59);
+                int slot=0xd040+page*256;
+                FailIf(s.Entities.InteractionSlots.RequireIndex(placed)!=page,"Lost Woods native slot differs.");
                 for(int tick=0;tick<6;tick++)
                 {
-                    app.Step(1,Vector2.Zero,batched:batched);
-                    native.UpdateLinkItems(s.FrameCounter,0,interactions:true);
+                    native.AdvanceInteractions(s.FrameCounter);
+                    app.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
                     var actor=s.Entities.EntityAdapters<SeasonsLostWoodsSwordRoomEntity>().SingleOrDefault();
-                    FailIf(actor==null||actor.ReadByte(0x42)!=native[0xd242]||actor.ReadByte(0x44)!=native[0xd244],
-                        $"Lost Woods sword level {level} update {tick}: native source subtype/state differ.");
+                    FailIf(actor==null||actor.ReadByte(0x42)!=native[slot+2]||actor.ReadByte(0x44)!=native[slot+4],
+                        $"Lost Woods sword level {level} update {tick}: native source subtype/state {actor?.ReadByte(0x42)}/{actor?.ReadByte(0x44)} vs {native[slot+2]}/{native[slot+4]}.");
                     FailIf(s.Entities.EntityAdapters<SeasonsTempleSparkleRoomEntity>().Count(e=>e.Npc.Record.SubId==4)!=1,
                         "Native sword must create its one persistent sparkle.");
                 }
