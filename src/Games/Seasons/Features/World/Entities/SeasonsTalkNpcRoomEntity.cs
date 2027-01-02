@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, ISeasonsPaletteUpdate
 {
     private readonly SeasonsGameplaySession _session;
     private readonly SeasonsTalkNpcDatabase _data;
@@ -95,10 +95,23 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             WriteByte(mode, _source.SubId >> 4);
             SetHighTextIndex(secretGoron ? secretPage : goronPage);
         }
-        if (id is 0x40 or 0xb8)
+        if (id is 0x40 or 0x41 or 0xb8)
         {
             const int piratianAndAmbiPage = 0x3a;
             SetHighTextIndex(piratianAndAmbiPage);
+        }
+        if (id == 0x41)
+        {
+            WriteByte(0x7a, _session.Save.HasTreasure(TreasureId.Essence) && _session.Inventory.Essences >= 0x20 ? 1 : 0);
+            WriteByte(0x7b, !_session.Save.HasTreasure(0x4a) ? 0 : _session.Save.ReadField("wPirateBellState") == 0 ? 1 : 2);
+            if (_session.Save.HasGlobalFlag(SeasonsGlobalFlag.PiratesLeftForShip)) { Delete(); return false; }
+        }
+        if (id == 0xa4)
+        {
+            SetHighTextIndex(0x3b);
+            WriteByte(0x49, 4);
+            WriteByte(0x7f, _session.Save.HasTreasure(0x4a) && _session.Save.ReadField("wPirateBellState") == 0 ? 1 :
+                _session.Save.HasTreasure(SeasonsTreasureId.HardOre) ? 2 : _session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame) ? 3 : 0);
         }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
         if (id == SeasonsInteractionId.OldManWithJewel)
@@ -132,6 +145,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             or SeasonsInteractionId.LinkedSecretGivers;
         Script = linkedNpc || IsGoldenSubrosian || secretGoron || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
+            : id is 0x41 or 0xa4 ? new SeasonsPirateScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
         // zelda.s @subid9 falls through to @faceLinkAndRunScript on the first visit.
         if (id == SeasonsInteractionId.Zelda) return true;
@@ -206,11 +220,12 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         {WriteByte(0x45,1);UpdateTroupe(frame.Player);return false;}
         if (_source.Id == 0xb8)
         {SetAnimation(2);Entity.AdvanceAnimationUpdates(1);return false;}
-        if (_source.Id == 0x40)
+        if (_source.Id is 0x40 or 0x41)
         {
             if (_source.SubId == 9) _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position),0);
             SetAnimation(4);Script.AdvanceObjectUpdate(frame.Player);UpdatePiratian(frame.Player);return false;
         }
+        if (id == 0xa4) { Entity.AnimateAsNpcOneUpdate(frame.Player);SetAnimation(2);Script.AdvanceObjectUpdate(frame.Player);return false; }
         if (id == SeasonsInteractionId.Goron) { UpdateGoron(frame.Player); return false; }
         if (_source.Id == 0x3e)
         {
@@ -319,7 +334,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             // holly.s: interactionRunScript, objectUpdateSpeedZ_paramC, npcFaceLinkAndAnimate.
             AdvanceScriptedJump(0x0e);
         }
-        if (_source.Id == 0x40) {UpdatePiratian(frame.Player);return;}
+        if (_source.Id is 0x40 or 0x41) {UpdatePiratian(frame.Player);return;}
         if (_source.Id == 0x32)
         {
             Vector2 delta=OracleObjectMath.ToPixelPosition(frame.Player.Position)-OracleObjectMath.ToPixelPosition(Entity.Position);
@@ -330,6 +345,17 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (_source.Id==0xb8 && ReadByte(0x7f)!=0) Entity.AnimateAsNpcOneUpdate(frame.Player);
         else base.AdvanceNpc(frame);
     }
+    void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects()
+    {
+        if (Script is SeasonsPirateScriptHost pirate) pirate.AdvancePalette();
+    }
+
+    public override void ReleaseNativeInteractionSlot()
+    {
+        if (Script is SeasonsPirateScriptHost pirate) pirate.CancelPalette();
+        base.ReleaseNativeInteractionSlot();
+    }
+
     private void UpdatePiratian(Player player)
     {
         Entity.AdvanceAnimationUpdates(1);

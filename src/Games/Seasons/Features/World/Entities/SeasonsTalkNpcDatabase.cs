@@ -81,6 +81,7 @@ internal sealed class SeasonsTalkNpcDatabase
         0x3e => (subid >> 4) <= 3,
         0xb1 => subid is >= 0x10 and <= 0x16,
         0x40 => subid is 7 or 9,
+        0x41 or 0xa4 => subid == 0,
         SeasonsInteractionId.Din => subid == 8,
         0x4e => subid == 0x0a,
         SeasonsInteractionId.Mittens or SeasonsInteractionId.MittensOwner => subid is 0 or 1,

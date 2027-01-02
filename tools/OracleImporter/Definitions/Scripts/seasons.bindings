@@ -619,6 +619,17 @@ use scripts:script743c as=script7421
 use scripts:script7443 node=5001
 use scripts:script7456 node=5009
 use scripts:script7469 node=5017
+use scripts:piratianCaptainScript_inHouse
+  at 10 group=Count3
+use scripts:script5d5f as=piratianCaptainScript_inHouse
+use scripts:script5d6f as=piratianCaptainScript_inHouse
+use scripts:script5d7f as=piratianCaptainScript_inHouse
+use scripts2:linkedPirateCaptainScript_sayingByeToAmbi as=piratianCaptainScript_inHouse
+use scripts:subrosianSmithyScript
+  at 2 group=Count4
+use scripts:smithyScript_introText as=subrosianSmithyScript
+use scripts:smithyScript_smithItem as=subrosianSmithyScript
+use scripts:smithyScript_smithingDone as=subrosianSmithyScript
 use scripts:shipPiratianScript_insideDockedShip1 node=5587
 use scripts:shipPiratianScript_insideDockedShip2 node=5588
 use scripts:shipPiratianScript_insideDockedShip3 node=5589
