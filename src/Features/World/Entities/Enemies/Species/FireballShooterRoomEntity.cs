@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class FireballShooterRoomEntity : TransitionOffsetNode2D,
     INativeEnemyRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
     IScreenTransitionPreloadRoomEntity, INativeEnemyCounter1RoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeGroundObstacleTarget
 {
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
@@ -95,6 +95,15 @@ internal sealed partial class FireballShooterRoomEntity : TransitionOffsetNode2D
                 return;
             default: throw new InvalidOperationException($"ENEMY_FIREBALL_SHOOTER $50:${SubId:x2}: state ${State:x2}.");
         }
+    }
+
+    public void PreventPassingGroundObject(Vector2 obstacle,int radiusY,int radiusX)
+    {
+        // enemyData $50 has zero XY radii, but the raw object overlap does
+        // not exclude the point-sized invisible shooter from the scan.
+        if(LinkObjectBlocking.ResolveOverlap(Position,0,0,obstacle,radiusY,radiusX) is not { } hit)return;
+        if(hit.Horizontal)Position=new(hit.Coordinate,Position.Y);
+        else Position=new(Position.X,hit.Coordinate);
     }
 
     private bool LinkIsNear(Vector2 link) =>

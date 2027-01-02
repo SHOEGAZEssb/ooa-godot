@@ -213,8 +213,13 @@ internal sealed partial class MagnetBall : DungeonInteractionVisualEntity, IRoom
         }
         // itemCode29 scans every grounded enemy when ordinary collisions are disabled.
         if (!_collisionEnabled && !Finished)
-            foreach (var enemy in _session.Entities.Entities<EnemyCharacter>())
-                enemy.PreventPassingGroundObject(Position, Radius, Radius);
+            foreach (var slot in _session.Entities.EnemySlots.OccupiedSlots())
+            {
+                var enemy=slot.Entity;
+                if(enemy is IObjectCollisionHeightRoomEntity { CollisionZ: < 0 })continue;
+                if(enemy is INativeGroundObstacleTarget target)target.PreventPassingGroundObject(Position,Radius,Radius);
+                else if(enemy.PresentationNode is EnemyCharacter character)character.PreventPassingGroundObject(Position,Radius,Radius);
+            }
         Publish();
     }
 

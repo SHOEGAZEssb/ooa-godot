@@ -2,7 +2,7 @@ namespace Oracles;
 
 // ENEMY $5c alternates two banks of ceiling emitters by eight updates.
 internal sealed class WallFlameShooter(RoomEntityManager owner, Vector2 position, int subId)
-    : IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
+    : IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, INativeGroundObstacleTarget
 {
     private int _counter = -1;
     public NativeObjectPool NativePool => NativeObjectPool.Enemy;
@@ -20,6 +20,11 @@ internal sealed class WallFlameShooter(RoomEntityManager owner, Vector2 position
     }
 
     public void SetTransitionDrawOffset(Vector2 offset) { }
+    public void PreventPassingGroundObject(Vector2 obstacle,int radiusY,int radiusX)
+    {
+        if(LinkObjectBlocking.ResolveOverlap(position,0,0,obstacle,radiusY,radiusX) is not { } hit)return;
+        if(hit.Horizontal)position.X=hit.Coordinate;else position.Y=hit.Coordinate;
+    }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (_counter < 0) { Initialize(); return; }
