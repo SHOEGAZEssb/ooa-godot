@@ -234,7 +234,10 @@ public partial class Player
 	{
 		_bombchuParentInitializedThisUpdate = false;
 		// checkUseItems samples grab state before allocating A, then B, before any parent updates.
-		_itemAllocationBlockedThisUpdate |= NativeMovementSuppressed || _carriedObjectPose ||
+		// checkUseItems skips fresh allocations while wLinkInAir bit 7 is set,
+		// but still advances previously active parents (ordinary Feather jumps use low bits).
+		_itemAllocationBlockedThisUpdate |= (_inventory.RuntimeState.ReadField("wLinkInAir") & 0x80) != 0 ||
+			NativeMovementSuppressed || _carriedObjectPose ||
 			_braceletActionPose is BraceletActionPose.Pull or BraceletActionPose.PullStrain or BraceletActionPose.LiftHigh;
 		bool primarySuppressed = PrimaryItemAllocationSuppressed;
 		AdmitParentItem5(primarySuppressed);

@@ -45,6 +45,25 @@ public sealed partial class ValidationRoot
                     FailIf(memory.ReadField("wLinkInAir") != 0, $"{game}: cancelling terrain air owner must clear native state.");
                 }
 
+                // checkUseItems blocks *new* parent allocation during the high-bit terrain
+                // jump. The Rod (Seasons) and Sword (Ages) share this admission gate.
+                var item = game == OracleGame.Ages ? TreasureId.Sword : TreasureId.RodOfSeasons;
+                player.Inventory.GiveTreasure(item, game == OracleGame.Ages ? 1 : 7);
+                player.Inventory.EquipA(item);
+                player.WarpTo(new(80,64));
+                memory.SetField("wScrollMode", 1);
+                memory.SetField("wScreenTransitionState", 0);
+                memory.SetField("wDisableScreenTransitions", 0);
+                player.BeginTerrainAirJump(24,ObjectSpeed.Speed140,null,-0x180,null,false);
+                var airNative = new BraceletRom(room,player.PrecisePosition,3,0xff,game:game);
+                airNative.LoadSave(session.Rooms.SaveData);
+                airNative[0xcc5c] = 0x81;
+                airNative.Update(item:item, held:true, pressed:true);
+                new ApplicationValidationFixture(root).StepLogicalUpdates(1,Vector2.Zero,held:["attack"],pressed:["attack"]);
+                FailIf(airNative[0xd200]!=0 || memory.ReadWramByte(0xd200)!=0,
+                    $"{game}: native high-bit terrain jump should not allocate an item parent.");
+                player.WarpTo(new(80,64));
+
                 // Mounted hole jumps set low air flags in the companion
                 // owner, with no ordinary Link jump. The same native boundary
                 // gate arms its delay and retains it after the flag clears.

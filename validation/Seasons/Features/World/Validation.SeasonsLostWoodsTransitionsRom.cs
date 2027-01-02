@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             foreach(int second in Enumerable.Range(0,4))
             foreach(int direction in Enumerable.Range(0,4))
             {
-                native[0xcc49]=0;native[0xcc4c]=(byte)room;native[0xcc4e]=(byte)season;
+                native[0xcc55]=0xff;native[0xcc49]=0;native[0xcc4c]=(byte)room;native[0xcc4e]=(byte)season;
                 native[0xcc53]=(byte)first;native[0xcc54]=(byte)second;native[0xcd00]=4;native[0xcd02]=(byte)direction;
                 s.Memory.SetField("wRoomStateModifier",(byte)season);
                 s.Memory.SetField("wLostWoodsTransitionCounter1",(byte)first);
