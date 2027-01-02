@@ -4,6 +4,12 @@ public sealed partial class ValidationRoot
 {
     private async System.Threading.Tasks.Task ValidateSeasonsFacadeBombDefeat()
     {
+        await CheckFacadeBombDefeat(4,0x21,miniboss:true);
+        await CheckFacadeBombDefeat(5,0x93,miniboss:false);
+    }
+
+    private async System.Threading.Tasks.Task CheckFacadeBombDefeat(int group,int room,bool miniboss)
+    {
         var root = StartSeasonsAfterImpa(false);
         try
         {
@@ -11,7 +17,7 @@ public sealed partial class ValidationRoot
             var app = new ApplicationValidationFixture(root);
             session.Inventory.GiveTreasure(TreasureId.Bombs, 0x10);
             session.Inventory.EquipA(TreasureId.Bombs);
-            session.DebugTravel(4, 0x21);
+            session.DebugTravel(group, room);
             var facade = session.Entities.Entities<FacadeCharacter>().Single();
             session.Link.WarpTo(new(120, 112));
             app.Step(1, Vector2.Zero); // admit the original state-zero properties.
@@ -29,10 +35,18 @@ public sealed partial class ValidationRoot
                 FailIf(!session.Link.IsCarryingObject, $"Bomb {attempt + 1}: Link {session.Link.Position}, HP {session.Inventory.HealthQuarters}, Facade HP {facade.Health}, bombs {session.Inventory.Bombs:x2}, active {session.Entities.ActiveBombCount}, disabled {session.DisabledObjects:x2}, room {session.RoomId:x2}.");
                 app.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"]);
                 app.Step(35, Vector2.Down);
-                if (attempt == 0) await CaptureSeasonsOpeningScreen("snakes-remains-facade", root.GetViewport());
+                if (attempt == 0 && miniboss) await CaptureSeasonsOpeningScreen("snakes-remains-facade", root.GetViewport());
                 app.Step(100, Vector2.Zero);
             }
-            FailIf(facade.Health != 0, $"D2 bombs must defeat Facade. {facade.Health} health remaining.");
+            FailIf(facade.Health != 0, $"${group:x1}:${room:x2} bombs must defeat Facade. {facade.Health} health remaining.");
+            if(!miniboss)
+            {
+                for(int tick=0;tick<600&&!session.Save.HasRoomFlag(group,room,0x40);tick++)app.Step(1,Vector2.Zero);
+                FailIf(session.Entities.RoomEnemyCount!=0||!session.Save.HasRoomFlag(group,room,0x40)||
+                    session.Entities.Entities<FacadeCharacter>().Count!=0||session.Entities.EntityAdapters<MinibossPortalRoomEntity>().Any(),
+                    "Onox Castle's ordinary Facade must clear the gauntlet without spawning a miniboss portal.");
+                return;
+            }
             for (int tick = 0; tick < 600 && !session.Save.HasRoomFlag(4, 0x21, 0x80); tick++) app.Step(1, Vector2.Zero);
             app.Step(28, Vector2.Zero); // the reward script waits before spawning the portal.
             FailIf(!session.Save.HasRoomFlag(4, 0x21, 0x80) || session.Entities.RoomEnemyCount != 0 ||

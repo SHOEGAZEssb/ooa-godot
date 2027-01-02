@@ -15,6 +15,8 @@ public sealed partial class ValidationRoot
                 s.Inventory.RefillHealth();s.DebugTravel(5,room);
                 FailIf(s.Rooms.CurrentDungeonIndex!=9,$"Onox Castle ${room:x2}: incorrect dungeon mapping.");
                 app.Step(12,Vector2.Zero);
+                if(room==0x94)
+                    FailIf(s.Entities.Entities<FloormasterCharacter>().Single().ChildSubId!=3,"Onox Castle native fast Floormaster spawns child subid $03.");
                 if(room==0x92)
                     FailIf(s.Entities.Entities<ItemDropProducer>().Count!=14,"Onox supply room must allocate its fourteen original drop producers.");
                 if(room is 0x96 or 0x98)

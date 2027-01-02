@@ -48,7 +48,7 @@ internal sealed partial class FloormasterCharacter : EnemyCharacter, ITerrainSha
         if (Record.SubId != 0) return;
         RemainingChildren = OracleObjectPosition.HighByte(Position.Y) >> 4;
         ChildSubId = (OracleObjectPosition.HighByte(Position.X) >> 4) + 1;
-        if (ChildSubId is not (1 or 2))
+        if (ChildSubId is not (1 or 2) && !(ChildSubId == 3 && OracleAssetPack.GameFor(AssetRoot) == OracleGame.Seasons))
             throw new NotSupportedException($"ENEMY_FLOORMASTER $35:$00 encoded XH=${(int)Position.X:x2} requests unsupported child ${ChildSubId:x2}.");
     }
     internal void MarkCapture()

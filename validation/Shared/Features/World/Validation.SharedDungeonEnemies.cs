@@ -5,12 +5,12 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSharedFloormasterDeathHeightRom()
     {
-        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (var (game,group,room,dungeon) in new[] { (OracleGame.Ages,5,0xa7,7), (OracleGame.Seasons,4,0x17,1), (OracleGame.Seasons,5,0x94,9) })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 bool ages = game == OracleGame.Ages;
-                if (ages) root.LoadDebugRoom(5, 0xa7);
-                else root._seasonsGameplay!.DebugTravel(4, 0x17);
+                if (ages) root.LoadDebugRoom(group, room);
+                else root._seasonsGameplay!.DebugTravel(group, room);
                 var session = root._gameplaySession!;
                 var world = session.Entities;
                 var rooms = session.Rooms;
@@ -30,6 +30,8 @@ public sealed partial class ValidationRoot
                 FailIf(target is null, $"{game}: a naturally spawned chasing hand must be airborne.");
                 var hand = (FloormasterCharacter)target!.Node;
                 var controller = (FloormasterCharacter)parent.Node;
+                if(dungeon==9)FailIf(hand.Record.SubId!=3||hand.Speed!=FloormasterDatabase.For(rooms.AssetRoot).FastSpeed,
+                    "Onox Castle native XH $20 must select the fast Floormaster subtype $03.");
                 foreach (var actor in world.EntityAdapters<IRoomEntity>().Where(actor =>
                     actor != parent && actor != target).ToArray())
                     world.RetireEntity(actor);
@@ -42,7 +44,7 @@ public sealed partial class ValidationRoot
                     !hand.ConsumeNativeHitStatus(),
                     $"{game}: declare the native NO_HEALTH visit after a lethal zero-recoil contact.");
                 var native = SharedNativeEnemyReference(rooms, player, EnemyId.Floormaster);
-                native.LoadDungeon(ages ? 7 : 1);
+                native.LoadDungeon(dungeon);
                 int parentAt = 0xd080 + parent.Slot * 256, handAt = 0xd080 + target.Slot * 256;
                 native[parentAt] = 0x11; native[parentAt + 1] = EnemyId.Floormaster;
                 native[parentAt + 4] = (byte)controller.State;

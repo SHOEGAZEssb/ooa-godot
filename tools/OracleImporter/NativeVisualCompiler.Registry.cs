@@ -69,7 +69,8 @@ internal static partial class NativeIndexCompiler
         Register(0x2f, "thwomp");
         Register(0x32, "keese", 0x00, 0x01);
         Register(0x34, "zol", 0x00, 0x01);
-        Register(0x35, "floormaster", 0x00, 0x01, 0x02);
+        if (game == "seasons") Register(0x35, "floormaster", 0x00, 0x01, 0x02, 0x03);
+        else Register(0x35, "floormaster", 0x00, 0x01, 0x02);
         Register(0x38, "great-fairy");
         Register(0x3a, "water-tektite");
         Register(0x3e, "peahat");
