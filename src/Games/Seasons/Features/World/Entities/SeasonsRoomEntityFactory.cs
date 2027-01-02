@@ -697,6 +697,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return source switch
         {
             { Id: SeasonsInteractionId.MagnetSpinner, SubId: 0 } => new MagnetSpinner(session, new(source.X, source.Y)),
+            { Id: 0x59, SubId: 0 } => new SeasonsLostWoodsSwordRoomEntity(session,TalkNpcs,source,room),
             { Id: SeasonsInteractionId.ReverseArmos } => new ReverseArmos(session, (byte)room.GetPackedPosition(new(source.X, source.Y))),
             { Id: SeasonsInteractionId.FourChests } => new ArmosChests(session, (position, tile) => _common.SetPuzzleTile(room, position, tile)),
             { Id: 0x1d } => new SeasonsRupeeRoomEntity(session,SeasonsRupeeRooms.Shared.Get(room,source.SubId)),

@@ -501,6 +501,8 @@ use scripts:oldLadyFarmerScript_text4 node=1106
 use scripts:oldLadyFarmerScript_text5 node=1107
 use scripts:oldLadyFarmerScript_text6 node=1108
 use scripts:oldLadyFarmerScript_text7 node=1109
+use scripts:lostWoodsSwordScript
+  at 11 group=Count2
 use scripts:oldManWithJewelScript
   at 7 group=Count54
 use scripts:oldManScript_givesRupees node=5021

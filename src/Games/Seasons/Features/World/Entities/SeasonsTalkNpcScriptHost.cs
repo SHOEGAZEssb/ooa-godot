@@ -154,6 +154,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                 if (TryGiveChildHeartReward(args[0])) return;
                 switch (args[0])
                 {
+                    case "objectSetInvisible": Owner.Npc.HideNativeSprite(); return;
                     case "scriptHelp.getNextRingboxLevel":
                         Session.Inventory.WriteRingBoxUpgradeCapacityForText();
                         return;
