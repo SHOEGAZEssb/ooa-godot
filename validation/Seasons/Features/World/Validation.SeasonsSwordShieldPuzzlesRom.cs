@@ -34,7 +34,11 @@ public sealed partial class ValidationRoot
                 native.LoadSave(s.Save);
                 native.LoadDungeon(8);
                 native[0xcc49] = 5; native[0xcc4c] = (byte)room; native[0xcd00] = 1;
-                if (subid is 0x0a or 0x0b) native.ParseObjectAddress(subid == 0x0a ? 0x7a8c : 0x7b0b);
+                if (subid == 0x0a) native.ParseObjectAddress(0x7a8c);
+                else if (subid == 0x0b)
+                    // Exact room $7d puzzle prefix, excluding the unrelated random Gibdo placement.
+                    // The isolated reference has no random-enemy placement buffer.
+                    native.ParseObjectStream([0xf2,0x20,0x0b,0x48,0x78,0xf8,0x0d,0x00,0x28,0x0d,0x01,0x48,0x0d,0x02,0x68,0xff]);
                 else for (int i = 0; i < 64; i++) native[at + i] = s.Memory.ReadWramByte(at + i);
                 native.SetNativeByte(s.Memory.FieldAddress("wToggleBlocksState"), 0);
                 native.SetNativeByte(s.Memory.FieldAddress("wActiveTriggers"), 0);
