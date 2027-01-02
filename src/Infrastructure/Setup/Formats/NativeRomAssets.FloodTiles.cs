@@ -126,7 +126,61 @@ internal sealed partial class NativeRomAssets
         for (int x = 0; x < 2; x++)
             Tile(0, natzu, 0, natzu, _rom[p + 14], _rom[p + row] + x, _rom[p + 18], 0);
         Tile(0, natzu, 0, natzu, _rom[p + 14], _rom[p + 33], _rom[p + 31], 1);
+        // D8: freeze the connected pool from the original room flags and lists.
+        void LavaList(int room, int owner, string list)
+        {
+            label = prefix + $"5Map{room:x2}" + list;
+            int start = _symbols[label];
+            for (int i = start + 1; _rom[i] != 0xff; i++)
+                Tile(5, room, 5, owner, 0x40, _rom[i], _rom[start], 1);
+        }
+        void LavaReplacements(int room, int owner, int start, int end, bool face)
+        {
+            var layout = _files[$"seasons/world/rooms/room05{room:x2}.bin"];
+            int table = _symbols["d8LavaRoomsReplaceLavaSpewingFace@tileReplacetable"];
+            int lava = _symbols["replaceAllLavaTilesInGivenRange"];
+            for (int i = start; i < Math.Min(end, layout.Length); i++)
+            {
+                int tile = layout[i];
+                if (face)
+                    for (int j = table; _rom[j] != 0; j += 2)
+                        if (tile == _rom[j + 1]) Tile(5, room, 5, owner, 0x40, i, _rom[j], 1);
+                if (tile >= _rom[lava + 2] && tile < _rom[lava + 2] + _rom[lava + 4])
+                    Tile(5, room, 5, owner, 0x40, i, _rom[lava + 8], 1);
+            }
+        }
+        label = prefix + "5Map65";
+        // The left room has explicit coordinate lists, not a whole-room substitution.
+        int faceTable = _symbols["d8LavaRoomsReplaceLavaSpewingFace@tileReplacetable"];
+        var leftLayout = _files["seasons/world/rooms/room0565.bin"];
+        for (int i = 0; i < leftLayout.Length; i++)
+            for (int j = faceTable; _rom[j] != 0; j += 2)
+                if (leftLayout[i] == _rom[j + 1]) Tile(5, 0x65, 5, 0x65, 0x40, i, _rom[j], 1);
+        LavaList(0x65, 0x65, "@leftLava");
+        LavaList(0x65, 0x66, "@bottomRightLava");
+        LavaList(0x67, 0x65, "@topLeftLava");
+        LavaList(0x67, 0x66, "@topRightLava");
+        LavaList(0x67, 0x6a, "@bottomLava");
+        label = prefix + "5Map68";
+        LavaReplacements(0x68, 0x66, 0, 0x70, false);
+        LavaReplacements(0x68, 0x6b, 0x70, 0x100, false);
+        foreach (int room in new[] { 0x66, 0x6a, 0x6b })
+        {
+            label = prefix + $"5Map{room:x2}";
+            LavaReplacements(room, room, 0, 0x100, true);
+        }
         Table("world/room_flag_tiles", rows.ToString());
+        var freeze = new StringBuilder("# variant\tupper-room\tpositions\tsource\n");
+        int upper = _symbols["interactionCode69@subid0@state0@table_5976"];
+        int pointers = _symbols["table_5b0d"];
+        for (int i = 0; i < 4; i++)
+        {
+            int list = Pointer(pointers + i * 2, 0), end = list;
+            while (_rom[end] != 0) end++;
+            freeze.Append($"{i}\t{_rom[upper + i]:x2}\t{Convert.ToHexString(_rom.AsSpan(list, end - list))}\tobject_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s:table_5b0d\n");
+        }
+        Table("objects/d8_freezing_lava", freeze.ToString());
+
         rows.Clear().Append("# position\tangle\thalf-steps\n");
         foreach (int offset in new[] { 36, 44 })
         {

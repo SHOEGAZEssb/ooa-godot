@@ -8,7 +8,8 @@ internal sealed partial class SeedShooterEyeStatueRoomEntity : DungeonInteractio
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly SeedShooterEyeStatueRecord _record;
-    private readonly SeedShooterEyeStatueDatabase _data;
+    private readonly Func<int, int?> _hitLockout;
+    private readonly bool _consumesSeed;
     private readonly SeedShooterEyeStatueState _state;
     private int _invincibility;
     private bool _pendingHit;
@@ -26,9 +27,13 @@ internal sealed partial class SeedShooterEyeStatueRoomEntity : DungeonInteractio
 
     internal SeedShooterEyeStatueRoomEntity(SeedShooterEyeStatueRecord record,
         SeedShooterEyeStatueDatabase data,DungeonInteractionVisual visual,Action<int,bool> setTrigger)
+        : this(record, data.HitLockout, visual, setTrigger, false) { }
+
+    internal SeedShooterEyeStatueRoomEntity(SeedShooterEyeStatueRecord record, Func<int,int?> hitLockout,
+        DungeonInteractionVisual visual, Action<int,bool> setTrigger, bool consumesSeed)
     {
         AssetRoot = visual.AssetRoot;
-        _record = record; _data = data;
+        _record = record; _hitLockout = hitLockout; _consumesSeed = consumesSeed;
         _state = new(record.Subid,record.ActiveCounter,setTrigger);
         Name = $"SeedShooterEyeStatue_{record.Subid:x2}_{record.Order}";
         InitializeVisual(visual,new((record.PackedPosition & 15) * 16 + 8,(record.PackedPosition >> 4) * 16 + 8));
@@ -57,13 +62,15 @@ internal sealed partial class SeedShooterEyeStatueRoomEntity : DungeonInteractio
     public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox,Vector2 sourcePosition,
         SeedRecord seed,int collisionType,ICollection<RoomEntitySpawn> spawns)
     {
-        int? lockout = _data.HitLockout(collisionType);
+        int? lockout = _hitLockout(collisionType);
         if (!_state.Initialized || _dead || _pendingHit || _invincibility != 0 || lockout is null ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds,hitbox)) return default;
         _pendingHit = true;
         _invincibility = lockout.Value;
         // effect $31 changes only the part. The flying seed remains live.
-        return new(true,SeedHitResult.None,false);
+        return _consumesSeed
+            ? new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true)
+            : new(true,SeedHitResult.None,false);
     }
 
     public SeedHitResult ApplySeedHit(Rect2 hitbox,Vector2 sourcePosition,int seedItem,ICollection<RoomEntitySpawn> spawns) =>

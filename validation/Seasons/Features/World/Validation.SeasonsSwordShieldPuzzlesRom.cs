@@ -34,7 +34,8 @@ public sealed partial class ValidationRoot
                 native.LoadSave(s.Save);
                 native.LoadDungeon(8);
                 native[0xcc49] = 5; native[0xcc4c] = (byte)room; native[0xcd00] = 1;
-                for (int i = 0; i < 64; i++) native[at + i] = s.Memory.ReadWramByte(at + i);
+                if (subid == 0x0a) native.ParseObjectAddress(0x7a8c);
+                else for (int i = 0; i < 64; i++) native[at + i] = s.Memory.ReadWramByte(at + i);
                 native.SetNativeByte(s.Memory.FieldAddress("wToggleBlocksState"), 0);
                 native.SetNativeByte(s.Memory.FieldAddress("wActiveTriggers"), 0);
                 native[0xcfc1] = 0;
@@ -59,10 +60,22 @@ public sealed partial class ValidationRoot
                                 s.Room.WritePackedLayoutWithoutCollision(position, 0x2f);
                                 native[0xcf00 + position] = 0x2f;
                             }
+                        else if (subid == 0x0a)
+                        {
+                            if (tick == 8)
+                            {
+                                var eyes = s.Entities.Entities<SeedShooterEyeStatueRoomEntity>();
+                                FailIf(eyes.Count != 3,"D8 script must use all three slingshot eye producers.");
+                                var seeds = SeedSatchelDatabase.For(SeasonsGameContent.AssetRoot);
+                                FailIf(!seeds.TryGet(ItemId.EmberSeed,out var seed),"Missing slingshot seed.");
+                                foreach (var eye in eyes) eye.ApplySeedCollision(eye.CollisionBounds,eye.Position,seed,0x1a,[]);
+                                foreach (int address in Enumerable.Range(0,16).Select(i=>0xd0c0+256*i).Where(a=>native[a]!=0&&native[a+1]==0x0d)) native[address+0x2a]=0x9a;
+                            }
+                        }
                         else s.Entities.WriteActiveTriggers(signal);
                     }
                     native.SetNativeByte(s.Memory.FieldAddress("wToggleBlocksState"), s.Memory.ReadField("wToggleBlocksState"));
-                    native.SetNativeByte(s.Memory.FieldAddress("wActiveTriggers"), (byte)s.Entities.ActiveTriggers);
+                    if (subid != 0x0a) native.SetNativeByte(s.Memory.FieldAddress("wActiveTriggers"), (byte)s.Entities.ActiveTriggers);
                     native.AdvanceParts();
                     native.AdvanceInteractions(s.FrameCounter + 1);
                     app.Step(1, Vector2.Zero, batched: batched);
@@ -73,6 +86,79 @@ public sealed partial class ValidationRoot
                 if (terminalTile >= 0)
                     FailIf(s.Room.Layout[tile] != terminalTile, $"D8 {room:x2} did not publish its source reward tile.");
                 else FailIf(!s.Save.HasRoomFlag(5, room, 0x80), $"D8 {room:x2} did not complete its source bridge.");
+            }
+        });
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsSwordShieldEyeStatuesRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            session.Save.SetRoomFlag(5,0x71,0x80,false);
+            session.DebugTravel(5,0x71); session.Link.WarpTo(new(120,88));
+            var eyes = session.Entities.Entities<SeedShooterEyeStatueRoomEntity>();
+            FailIf(eyes.Count != 3,"D8 room $71 must construct the three native slingshot eyes.");
+            var native = new BraceletRom(session.Room,session.Link.Position,0,session.Inventory.ActiveRing,game:OracleGame.Seasons);
+            native.LoadSave(session.Save); native.LoadDungeon(8);
+            native[0xcc49]=5; native[0xcc4c]=0x71; native[0xcd00]=1;
+            native.ParseObjectAddress(0x7a8c);
+            var seedData = SeedSatchelDatabase.For(SeasonsGameContent.AssetRoot);
+            FailIf(!seedData.TryGet(ItemId.EmberSeed,out var seed),"Missing imported Ember Seed.");
+            var eye = eyes.Single(x => x.Position == OracleRoomData.MetatileCenter(0x1d));
+            int at = Enumerable.Range(0,16).Select(i=>0xd0c0 + 256*i).Single(a=>native[a]!=0 && native[a+1]==0x0d && native[a+2]==0);
+            for (int tick=0;tick<48;tick++)
+            {
+                if (tick==2)
+                {
+                    var result = eye.ApplySeedCollision(eye.CollisionBounds,eye.Position,seed,0x1a,[]);
+                    FailIf(!eye.PendingHit || result.Effect != SeedHitResult.Activate,"Original slingshot collision consumes its projectile and queues eye hit.");
+                    native[at+0x2a]=0x9a;
+                }
+                native.AdvanceParts(session.FrameCounter+1);
+                app.Step(1,Vector2.Zero,batched:batched);
+                FailIf(eye.Counter != native[at+6] || eye.Visible != ((native[at+0x1a]&0x80)!=0) ||
+                    (session.Entities.ActiveTriggers&1) != (native.ReadNativeByte(0xccba)&1),
+                    $"D8 slingshot eye update {tick}: counter {eye.Counter}/{native[at+6]}, visibility {eye.Visible}/{(native[at+0x1a]&0x80)!=0}, trigger {session.Entities.ActiveTriggers:x2}/{native.ReadNativeByte(0xccba):x2}.");
+            }
+        });
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsSwordShieldFrozenLavaRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
+        {
+            var session = root._seasonsGameplay!;
+            int[] owners = [0x65, 0x66, 0x6a, 0x6b];
+            foreach (int room in new[] { 0x65, 0x66, 0x67, 0x68, 0x6a, 0x6b })
+            for (int mask = 0; mask < 16; mask++)
+            {
+                var native = new FrontendRom(OracleGame.Seasons);
+                native[0xcc49] = 5; native[0xcc4c] = (byte)room;
+                for (int bit = 0; bit < owners.Length; bit++)
+                {
+                    bool frozen = (mask & (1 << bit)) != 0;
+                    session.Save.SetRoomFlag(5, owners[bit], 0x40, frozen);
+                    native[0xca00 + owners[bit]] = (byte)(frozen ? 0x40 : 0);
+                }
+                session.LoadRoom(room, 0, spawn:false, group:5);
+                for (int y = 0; y < session.Room.HeightInTiles; y++)
+                for (int x = 0; x < session.Room.WidthInTiles; x++)
+                {
+                    byte pos = (byte)((y << 4) | x);
+                    native[0xcf00 + pos] = session.Room.GetOriginalMetatile(OracleRoomData.MetatileCenter(pos));
+                }
+                native.Call(0x60ab, 4); // applyRoomSpecificTileChanges
+                for (int y = 0; y < session.Room.HeightInTiles; y++)
+                for (int x = 0; x < session.Room.WidthInTiles; x++)
+                {
+                    byte pos = (byte)((y << 4) | x);
+                    FailIf(session.Room.GetPackedStorageMetatile(pos) != native[0xcf00 + pos],
+                        $"D8 persisted lava $5:{room:x2}, flags {mask:x1}, tile {pos:x2}: {session.Room.GetPackedStorageMetatile(pos):x2}/{native[0xcf00+pos]:x2}.");
+                }
             }
         });
     }

@@ -195,6 +195,11 @@ internal static partial class NativeIndexCompiler
                 "horonVillagePortalBridgeSpawner",
                 "tileReplacement_group4Map78", "tileReplacement_group4Map64@tileReplaceTable",
                 "tileReplacement_group4Map61@rect", "d4floorTrapRoom_tilesToBreak",
+                "d8LavaRoomsReplaceLavaSpewingFace@tileReplacetable", "replaceAllLavaTilesInGivenRange",
+                "tileReplacement_group5Map65@leftLava", "tileReplacement_group5Map65@bottomRightLava",
+                "tileReplacement_group5Map67@topLeftLava", "tileReplacement_group5Map67@topRightLava", "tileReplacement_group5Map67@bottomLava",
+                "interactionCode69@subid0@state0@table_5976", "table_5b0d",
+
                 "item13OamDataPointers", "itemCode24@slingshotAngleTable", "seasonsTable_0c_694c",
                 "table_5053",
                 "table_50cb",

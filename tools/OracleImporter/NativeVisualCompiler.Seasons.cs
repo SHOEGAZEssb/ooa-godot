@@ -204,6 +204,8 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x57), 6);
             AnimationSet(Interaction(0x58), 8);
             AnimationSet(Interaction(0x5d), 1);
+            AnimationSet(Interaction(0x68), 1);
+            AnimationSet(Interaction(0x69), 3);
             AnimationSet(Interaction(0x6a), 10, 7, 8, 9);
             AnimationSet(Interaction(0x6b), 3);
             AnimationSet(Interaction(0x6c), 8);
@@ -317,6 +319,8 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x57, 1);
             ActorSet(0x58, 1);
             ActorSet(0x5d, [0x06, 0x07, 0x08]);
+            ActorSet(0x68, 1);
+            ActorSet(0x69, [0x01, 0x02, 0x03]);
             ActorSet(0x6a, "spr_subrosian_2", 3);
             ActorSet(0x6a, [0x03]);
             ActorSet(0x6b, 2);
@@ -402,7 +406,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x1a, 1, 0x00);
             EnemySet(0x1b, 1, 0x00, 0x01, 0x03);
             EnemySet(0x1d, 1, 0x00);
-            EnemySet(0x12, 1, 0x00);
+            EnemySet(0x12, 1, 0x00, 0x01);
             EnemySet(0x15, 1, 0x00);
             EnemySet(0x1c, 6, 0x00, 0x01);
             EnemySet(0x21, 4, 0x00, 0x01);
@@ -487,6 +491,10 @@ internal static partial class NativeIndexCompiler
             Table("objects/dungeon_magnet_ball_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0x64), [null, "data/seasons/interactionAnimations.s:interaction64Animations"], [0]);
+
+            Table("objects/dungeon_slingshot_eye_statue_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x0d), [null, "data/seasons/partAnimations.s:part0dAnimations"], [0]);
 
             Table("objects/dungeon_trampoline_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);

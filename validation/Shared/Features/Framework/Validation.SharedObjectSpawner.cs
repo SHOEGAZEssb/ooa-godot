@@ -113,6 +113,7 @@ public sealed partial class ValidationRoot
                 (0x4a, 0, EnemyHandlerKind.SwordEnemy, 0xb4), (0x4a, 1, EnemyHandlerKind.SwordEnemy, 0xb4),
                 (0x48, 0, EnemyHandlerKind.SwordEnemy, 0x9f), (0x48, 1, EnemyHandlerKind.SwordEnemy, 0x9f),
                 (0x4b, 0, EnemyHandlerKind.BallChainSoldier, 0xb5),
+                (0x12, 1, EnemyHandlerKind.Gibdo, 0x15),
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
                 (0x31, 0, EnemyHandlerKind.Stalfos, 0xa8), (0x31, 1, EnemyHandlerKind.Stalfos, 0xa8), (0x31, 2, EnemyHandlerKind.Stalfos, 0xa8),
@@ -126,7 +127,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 195 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 50 ||
+            FailIf(native.Length != 196 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 50 ||
                 native.Single(entry => entry.Id == 0x06) is not { Handler: EnemyHandlerKind.Gleeok, CollisionMode: 0x8d, SupportsStandaloneConstruction: false } ||
                 native.Count(entry => entry.Handler == EnemyHandlerKind.PoeSister) != 4 ||
                 native.Where(entry => entry.Handler == EnemyHandlerKind.PoeSister).Any(entry => entry.CollisionMode != 0x46 || entry.SupportsStandaloneConstruction) ||
