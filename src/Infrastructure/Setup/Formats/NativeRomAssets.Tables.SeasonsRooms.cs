@@ -82,6 +82,16 @@ internal sealed partial class NativeRomAssets
         for(int index=0;index<4;index++)
             rows.Append($"{index}\t{likeLikeSpawns[index*2]}\t{likeLikeSpawns[index*2+1]}\n");
         Table("objects/like_like_spawn_positions",rows.ToString());
+        rows.Clear().Append("# sequence\tstep\tdirection\tseason\tsource\n");
+        for(int sequence=0;sequence<2;sequence++)
+        for(int step=0;step<4;step++)
+        {
+            string label=sequence==0?$"screenTransitionLostWoods@transition{step}":
+                $"screenTransitionLostWoods@checkSwordUpgradeTransitions@transition{step}";
+            if(Operand(label,0)!=1)throw new System.IO.InvalidDataException("Lost Woods source must load BC.");
+            rows.Append($"{sequence}\t{step}\t{Operand(label,2)}\t{Operand(label,1)}\t{label}\n");
+        }
+        Table("objects/lost_woods_sequences",rows.ToString());
         rows.Clear().Append("# delay\tposition\n");
         byte[] floorTrap = Bytes("partCode0a@subid4@crackedTileTable", 67);
         if (floorTrap[^1] != 0) throw new System.IO.InvalidDataException("Ancient Ruins floor trap missing terminator.");

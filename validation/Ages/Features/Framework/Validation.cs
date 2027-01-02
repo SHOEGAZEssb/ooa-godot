@@ -992,6 +992,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSharedBraceletHeldAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTarmLikeLikeSpawnerRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsLostWoodsTransitionsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletScriptDropRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletLateWeightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDimitriBraceletPickupRom, requiresRom: true, usesAgesFixture: false);
