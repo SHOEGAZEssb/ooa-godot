@@ -31,7 +31,7 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
             QueueCountedDeathPuff(spawns);
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
-    { Entity.InitializeState(); return ScreenTransitionPresentation.Visible; }
+    { Entity.InitializeState(); return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden; }
 
     public override void HandleLinkContact(Player player)
     {
@@ -44,6 +44,13 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
         if (player.RequestLikeLikeGrab(Entity.Position, NativeItemReactionFlags)) Entity.MarkCapture();
     }
 
+    public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
+    {
+        if(!base.TryTakeEnemyOutcome(out outcome))return false;
+        Entity.NotifyDeletion();
+        return true;
+    }
+
     public void SetLinkSwordState(SwordActionState state, int level,int? itemCollisionType=null) =>
         _swordCollision = itemCollisionType??SwordCollision.Type(state, level);
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
@@ -54,9 +61,10 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
     private bool Hit(int collision, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
     {
         var data = Entity.Behavior;
-        if (data.ActiveCollisions[collision].Value == 0) return false;
+        if (!NativeCollisionEligible(collision, bounds, data.ActiveCollisions, Entity.PendingHit)) return false;
         int effect = data.CollisionEffects[collision].Value;
         if (effect == CollisionEffect.None) return false;
+        if (effect == CollisionEffect.Bump) return base.ApplyMeleeItemCollision(collision, bounds, origin, damage, spawns);
         var strength = CollisionKnockback(collision, effect);
         return base.ApplySwordHit(bounds, origin, damage, strength, spawns);
     }

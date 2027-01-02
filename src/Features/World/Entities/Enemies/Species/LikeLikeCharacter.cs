@@ -16,6 +16,23 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
     private bool _propertiesLoaded;
     private int _stun;
     private int _speedZ;
+    private RoomEntityManager? _world;
+    private Func<int,Vector2,LikeLikeCharacter,IRoomEntity?>? _spawnChild;
+    private LikeLikeCharacter? _spawner;
+    private int _children;
+    private IReadOnlyList<Vector2>? _spawnPositions;
+    private int StateOffset => Record.SubId is 2 or 3 ? 1 : 0;
+    internal int SpawnedChildren => _children;
+    internal bool IsSpawner => Record.SubId==1;
+    internal void BindSpawner(RoomEntityManager world,Func<int,Vector2,LikeLikeCharacter,IRoomEntity?> spawn)
+    { _world=world;_spawnChild=spawn;if(IsSpawner)_spawnPositions=LikeLikeSpawnPositions.For(AssetRoot); }
+    internal void BindParent(LikeLikeCharacter parent) => _spawner=parent;
+    internal void NotifyDeletion()
+    {
+        if(_spawner==null)return;
+        _spawner._children=(_spawner._children-1)&255;
+        _spawner=null;
+    }
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int State { get; private set; }
     internal int Counter1 { get; private set; }
@@ -31,8 +48,8 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position, OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
-        if (record.Id != EnemyId.LikeLike || record.SubId != 0)
-            throw new NotSupportedException($"likelike.s: ordinary handler requires $24:$00, got ${record.Id:x2}:${record.SubId:x2}.");
+        if (record.Id != EnemyId.LikeLike || record.SubId is < 0 or > 3)
+            throw new NotSupportedException($"likelike.s: handler requires $24:$00..03, got ${record.Id:x2}:${record.SubId:x2}.");
         Behavior = LikeLikeBehaviorProfile.For(AssetRoot);
         Record = record; _room = room; _random = random;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true, deferNativeInitialization: true);
@@ -48,7 +65,7 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
         if (State != 0) return;
         InitializeCommonProperties();
         State = 8;
-        Visible = true;
+        Visible = (Record.SubId&1)==0;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
     }
 
@@ -82,14 +99,19 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
                 ReleaseLink(player);
             if (ContinueHazard() || CheckHazards()) return;
             if (State == 0) { InitializeState(); return; }
+            if (IsSpawner)
+            {
+                AdvanceSpawner(player);
+                return;
+            }
             if (_capturePending)
             {
                 _capturePending = false;
                 if (LinkWallProbe.Shared.SurroundedByWalls(Position, (_room.TilesetFlags & (int)TilesetFlags.Sidescroll) != 0, _room.IsSolid))
                 { ReleaseLink(player); return; }
-                State = 11; Counter1 = 0; Counter2 = Behavior.HoldFrames;
+                State = 11+StateOffset; Counter1 = 0; Counter2 = Behavior.HoldFrames;
                 _enabled = false;
-                player.CopyLikeLikePosition(Position);
+                player.CopyLikeLikePosition(Position,ZFixed>>8);
                 RestartAnimation(1);
                 ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
                 return;
@@ -98,10 +120,22 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
             if (HasActiveKnockback) { BeginFrame(advanceInvincibility: false); return; }
             if (Health == 0) { Finish(); return; }
             if (stunned) return;
-            switch (State)
+            if(Record.SubId is 2 or 3 && State is 8 or 9)
+            {
+                AdvanceEnteringChild();
+                return;
+            }
+            if(Record.SubId==3&&State==12)
+            {
+                int z=ZFixed;
+                OracleObjectMath.UpdateSpeedZ(ref z,ref _speedZ,8);
+                ZFixed=z;
+                player.CopyLikeLikeHeight(ZFixed>>8);
+            }
+            switch (State==3?State:State-StateOffset)
             {
                 case 3:
-                    if (AdvanceHookLanding(ref _speedZ)) State = 9;
+                    if (AdvanceHookLanding(ref _speedZ)) State = 9+StateOffset;
                     return;
                 case 8:
                     _enabled = true;
@@ -111,11 +145,11 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
                     var roll = _random.Next();
                     Angle = roll.High & Behavior.AngleMask;
                     Counter1 = Behavior.DurationBase + (roll.Low & Behavior.DurationMask);
-                    State = 10;
+                    State = 10+StateOffset;
                     break;
                 case 10:
                     Counter1 = (Counter1 - 1) & 0xff;
-                    if (Counter1 == 0 || !_movement.MoveAtAngle(Angle, Behavior.SpeedRaw, allowHoles: false)) State = 9;
+                    if (Counter1 == 0 || !_movement.MoveAtAngle(Angle, Behavior.SpeedRaw, allowHoles: false)) State = 9+StateOffset;
                     break;
                 case 11:
                     if (--Counter2 != 0)
@@ -123,7 +157,7 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
                         if (buttonPressed) Counter1 = (Counter1 + 1) & 0xff;
                         break;
                     }
-                    Counter2 = Behavior.CooldownFrames; State = 12;
+                    Counter2 = Behavior.CooldownFrames; State = 12+StateOffset;
                     if (Counter1 < Behavior.ShieldEscapePresses && player.Inventory.HasTreasure(TreasureId.Shield))
                     {
                         player.Inventory.LoseTreasure(TreasureId.Shield);
@@ -134,7 +168,7 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
                     ReleaseLink(player);
                     return;
                 case 12:
-                    if (--Counter2 == 0) { State = 9; _enabled = true; }
+                    if (--Counter2 == 0) { State = 9+StateOffset; _enabled = true; }
                     else if (!_movement.MoveAtAngle(Angle, Behavior.SpeedRaw, allowHoles: false))
                         Angle = _random.Next().Value & Behavior.AngleMask;
                     break;
@@ -143,6 +177,63 @@ internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainSha
             AdvanceAnimation();
         }
         finally { AdvanceInvincibilityCounter(); QueueRedraw(); }
+    }
+
+    private void AdvanceSpawner(Player player)
+    {
+        var world=_world??throw new InvalidOperationException("Like-like spawner requires its room owner.");
+        if(State==8)
+        {
+            State=9;Counter1=1;_children=0;
+            foreach(var child in world.Entities<LikeLikeCharacter>().Where(x=>x.Record.SubId==0&&!x.IsDead))
+            {child.BindParent(this);_children++;}
+            return;
+        }
+        if(State==9)
+        {
+            Vector2 link=player.EnemyContactPosition;
+            if(((int)link.Y-16&255)>=0x60||((int)link.X-16&255)>=0x80)return;
+            State=10;
+        }
+        if(--Counter1!=0)return;
+        Counter1=1;
+        if(_children>=6)return;
+        int choice=_random.Next().Value&2;
+        if(_room.Id is not(0x40 or 0x50 or 0x51))return;
+        if(_room.Id==0x51)choice|=4;
+        bool fromTop=_room.Id==0x50;
+        Vector2 position=fromTop?Vector2.Zero:_spawnPositions![choice/2];
+        if(_spawnChild!(fromTop?3:2,position,this)!=null){_children++;Counter1=120;}
+    }
+
+    private void AdvanceEnteringChild()
+    {
+        if(State==8)
+        {
+            if(Record.SubId==2)
+            {
+                State=9;Angle=Position.Y==136?0:8;Counter1=45;return;
+            }
+            int packed=(_random.Next().Value&0x77)+1;
+            Vector2 center=OracleRoomData.MetatileCenter(packed);
+            if(_room.GetTerrainInfo(center).Collision!=0)return;
+            Position=center;ZFixed=ZAboveScreen(-(int)(_world?.ToScreen(Vector2.Zero).Y??0),8,ZFixed);
+            _speedZ=0x200;State=9;_enabled=true;Visible=true;ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex;
+            return;
+        }
+        if(Record.SubId==2)
+        {
+            if(--Counter1==0){State=10;_enabled=true;}
+            else Position=ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position),Behavior.SpeedRaw,Angle).PrecisePosition;
+        }
+        else
+        {
+            int z=ZFixed;
+            if(OracleObjectMath.UpdateSpeedZ(ref z,ref _speedZ,8))
+            {State=10;ZIndex=ObjectDrawPriority.BehindLinkZIndex;}
+            ZFixed=z;
+        }
+        AdvanceAnimation();
     }
 
     private void ReleaseLink(Player player)

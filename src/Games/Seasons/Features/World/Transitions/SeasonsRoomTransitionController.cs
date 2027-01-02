@@ -5,6 +5,14 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
 {
     internal void FlashMoblinHouse(bool white) => SetFade(white ? 1 : 0);
     private readonly SeasonsWorldData _data;
+    internal override bool TryGetScreenTransitionDestination(Vector2I direction,out int targetId)
+    {
+        if(SeasonsLostWoodsTransitions.Shared.TryResolve(_entities.RuntimeState,_rooms.ActiveGroup,
+            _rooms.CurrentRoom.Id,direction,out targetId))return true;
+        return base.TryGetScreenTransitionDestination(direction,out targetId);
+    }
+    private protected override void CommitScreenTransition(Vector2I direction)=>
+        SeasonsLostWoodsTransitions.Shared.Commit(_entities.RuntimeState,_rooms.ActiveGroup,_rooms.CurrentRoom.Id,direction);
     // checkDarkenRoom skips the solved Snake's Remains entrance.
     private protected override bool SkipDungeonDarkening(OracleRoomData room) =>
         room is { Group: 4, Id: 0x39 } && _rooms.SaveData.HasRoomFlag(room.Group, room.Id, OracleSaveData.RoomFlag80);

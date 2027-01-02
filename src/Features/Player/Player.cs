@@ -42,16 +42,21 @@ public partial class Player : Node2D
 		return true;
 	}
 
-	internal void CopyLikeLikePosition(Vector2 position)
+	internal void CopyLikeLikePosition(Vector2 position, int zHigh=0)
 	{
 		// objectCopyPosition copies only YH/XH/ZH. Do not WarpTo: that would
 		// clear fractions, active parents, invincibility and capture state.
 		SetScriptedCoordinateHigh(false, OracleObjectPosition.HighByte(position.Y));
 		SetScriptedCoordinateHigh(true, OracleObjectPosition.HighByte(position.X));
-		_topDownAirZFixed &= 0xff;
+		CopyLikeLikeHeight(zHigh);
 		_enemyGrabCollisionDisabled = true;
 		SetNativeLinkCollisionEnabled(false);
 		QueueRedraw();
+	}
+
+	internal void CopyLikeLikeHeight(int zHigh)
+	{
+		_topDownAirZFixed = unchecked((short)((zHigh << 8)|(_topDownAirZFixed&255)));
 	}
 
 	internal void ReleaseLikeLikeGrab()

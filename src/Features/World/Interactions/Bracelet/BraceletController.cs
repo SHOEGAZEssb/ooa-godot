@@ -632,6 +632,15 @@ public sealed class BraceletController
             speedRaw);
     }
 
+    internal void FinishScreenTransition()
+    {
+        // The reserved item-$dc child is not an entity-manager allocation,
+        // but bank1.clearItemsWithEnabled2 retires it with outgoing items.
+        if ((_rooms.RuntimeState.ReadWramByte(0xdc00) & 3) != 2) return;
+        DeleteObject();
+        FinishProjectileState();
+    }
+
     internal void AdvanceProjectile(Player player)
     {
         if (_object is { NativeDropPending: true })

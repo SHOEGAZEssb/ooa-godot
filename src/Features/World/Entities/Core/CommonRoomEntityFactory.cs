@@ -942,6 +942,13 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             case EnemyId.LikeLike:
                 var likeLike = new LikeLikeCharacter { Name = name };
                 likeLike.Initialize(record, room, position, owner.Random);
+                likeLike.BindSpawner(owner,(sub,at,parent)=>owner.TryAllocateEnemy(_=>
+                {
+                    var child=(LikeLikeRoomEntity)CreateNativeEnemy(source with {SubId=sub,ObjectFlags=0,KillableEnemyIndex=0},
+                        room,at,$"LikeLike_{sub:x2}");
+                    ((LikeLikeCharacter)child.Node).BindParent(parent);
+                    return child;
+                },nativeEnabled:1));
                 return new LikeLikeRoomEntity(likeLike, source, owner.OnSoundRequested, () => owner.PartSlotAvailable,
                     () => owner.Random.Next().Value, () => owner.OnRoomEntityDialogueRequested(
                         likeLike.Behavior.ShieldLostText, likeLike.Behavior.ShieldText, likeLike.Position));
