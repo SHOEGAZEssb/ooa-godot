@@ -643,6 +643,13 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsPoisonMothBoss, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothTrampoline, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTrampolineInitializationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsExplorersCryptTrampolineRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsExplorersCryptTriggersRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsExplorersCryptPoeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsExplorersCryptPoePlaythrough, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsExplorersCryptGleeokRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsExplorersCryptArmosRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsExplorersCryptBoss, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothReturn, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveIronMaskRom, requiresRom: true, usesAgesFixture: false);

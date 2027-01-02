@@ -30,7 +30,7 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
     public virtual ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (Entity.InitializationPending) UpdateFrame(default, spawns);
-        return ScreenTransitionPresentation.Hidden;
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
     private bool Damage(Vector2 origin, int amount)

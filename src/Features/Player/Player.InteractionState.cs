@@ -221,7 +221,7 @@ public partial class Player
 		0x02 or 0x04 or SpringLaunchState or 0x08 or 0x0b or BackgroundScrollState => NativeLinkSubstate,
 		0x07 => _galeMenuReady || _galeReturning ? 2 : _galePending == 1 ? 0 : 1,
 		0x09 when _ambiState >= 0 => _ambiState,
-		0x09 when _trampolinePhase == TrampolinePhase.Rebound => NativeLinkSubstate,
+		0x09 when _trampolinePhase is TrampolinePhase.Initialize or TrampolinePhase.Rebound => NativeLinkSubstate,
 		WarpingState when NativeSummonedWarpRegistersRetained => NativeLinkSubstate,
 		WarpingState when _world.NativeTimeWarpArrivalRegisters is { } timeWarp => timeWarp.Substate,
 		WarpingState when _world.NativeWalkingWarpCounter.HasValue => 1,

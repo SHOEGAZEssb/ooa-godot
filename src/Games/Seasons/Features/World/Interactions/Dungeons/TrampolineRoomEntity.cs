@@ -9,7 +9,8 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
     private const int PushFrames = 30, MoveFrames = 32, Radius = 7, BounceRadius = 10;
     private readonly OracleRoomData _room;
     private readonly SeasonsGameplaySession _session;
-    private readonly int[] _ceiling;
+    private readonly int[]? _ceiling, _secondCeiling;
+    internal int NativeSubId { get; }
     private int _push, _moving, _angle;
     private bool _initialized, _parked, _animating, _fellFromAbove;
     private byte _original;
@@ -17,7 +18,7 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !_initialized
-        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0x7c, 0) : null;
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0x7c, NativeSubId) : null;
     internal bool InitializationPending => !_initialized;
     internal bool Parked => _parked;
     internal int NativeState => !_initialized ? 0 : !_parked ? 1 : _moving != 0 ? 3 : _animating ? 4 : 2;
@@ -29,12 +30,24 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
     {
         _room = room;
         _session = session;
+        NativeSubId = source.SubId;
+        if (NativeSubId is not (0 or 1))
+            throw new ArgumentOutOfRangeException(nameof(source));
         var masks = GeneratedTable.Load(room.AssetRoot + "objects/trampoline_ceilings.tsv",
-            new("trampoline_group4Warps", GeneratedTableKeySemantics.Unique,
-                ["room","ceiling-masks","source"], ["room"], headerRequired:true));
-        var row = masks.Rows.Single(r => r.HexByte(0) == room.Id);
-        _ceiling = row.SplitRequired(1, ',').Select(int.Parse).ToArray();
-        if (_ceiling.Length != room.HeightInTiles) throw row.Invalid(1, "one ceiling mask per row");
+            new("trampoline ceiling masks", GeneratedTableKeySemantics.Unique,
+                ["group","room","ceiling-masks","second-ceiling-masks","source"], ["group","room"], headerRequired:true));
+        var row = masks.Rows.SingleOrDefault(r => r.HexByte(0) == room.Group && r.HexByte(1) == room.Id);
+        if (row is not null)
+        {
+            int[] Read(int column)
+            {
+                var values = row.SplitRequired(column, ',').Select(int.Parse).ToArray();
+                if (values.Length != room.HeightInTiles) throw row.Invalid(column, "one ceiling mask per row");
+                return values;
+            }
+            _ceiling = Read(2);
+            if (row.String(3) != "-") _secondCeiling = Read(3);
+        }
         InitializeVisual(visual, new(source.X, source.Y), deferAnimationInitialization: true);
         Visible = false;
         ZIndex = ObjectDrawPriority.FromVisible(0x82);
@@ -97,8 +110,7 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
             if (!_fellFromAbove && !_session.Transitions.IsTransitioning && !player.TrampolineActive)
             {
                 int packed = _room.GetPackedPosition(Position);
-                bool blocked = (_ceiling[packed >> 4] & (0x8000 >> (packed & 15))) != 0;
-                player.LaunchFromTrampoline(Position, blocked);
+                player.LaunchFromTrampoline(Position, BounceMode(packed));
             }
             SetAnimation(0);
             _animating = true;
@@ -124,6 +136,17 @@ internal sealed partial class TrampolineRoomEntity : DungeonInteractionVisualEnt
         _moving = MoveFrames;
         _push = PushFrames;
         _session.Entities.OnSoundRequested(SoundId.SndMoveBlock);
+    }
+
+    internal byte BounceMode(int packed)
+    {
+        if (_ceiling is null) return 3;
+        bool Blocked(int[] ceiling) => (ceiling[packed >> 4] & (0x8000 >> (packed & 15))) != 0;
+        if (Blocked(_ceiling)) return 1;
+        if (NativeSubId == 0) return 0;
+        if (_secondCeiling is null)
+            throw new InvalidOperationException("Two-floor trampoline has no source second-ceiling mask.");
+        return Blocked(_secondCeiling) ? (byte)0x82 : (byte)0x80;
     }
 
     private static Vector2 Direction(int angle) => (angle >> 3) switch

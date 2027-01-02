@@ -274,11 +274,6 @@ internal sealed class ManhandlaRoomEntity(ManhandlaCharacter actor, EnemyCombatS
     : DungeonBossRoomEntity<ManhandlaCharacter>(actor, source, world, () => actor.ZHigh, actor.IsBody), IBoomerangCollisionRoomEntity
 {
     private bool _shockLink;
-    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
-    {
-        if (Entity.InitializationPending) UpdateFrame(default, spawns);
-        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
-    }
     public override int DimitriCollisionMode => Entity.Mode;
     public override int DimitriCollisionType => Entity.CollisionType;
     public override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

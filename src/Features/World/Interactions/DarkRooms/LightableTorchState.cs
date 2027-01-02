@@ -12,6 +12,14 @@ internal class LightableTorchState
     internal int TotalTorches { get; private set; }
     internal void DecrementLitCount() => LitCount = (LitCount - 1) & 0xff;
 
+    internal void InitializeNativeCounts(int total, int lit)
+    {
+        if (total is < 0 or > 255 || lit < 0 || lit > total)
+            throw new ArgumentOutOfRangeException(nameof(total));
+        TotalTorches = total;
+        LitCount = lit;
+    }
+
     internal void SetTotalTorches(int count)
     {
         if (count < 0)

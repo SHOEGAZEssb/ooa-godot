@@ -99,6 +99,14 @@ internal static partial class NativeIndexCompiler
             Row(Part(0x42), ["0", null, "mothulaProjectile2.s:partCode42"], [0]);
             Row(Part(0x42), ["1", null, "mothulaProjectile2.s:partCode42"], [1]);
 
+            Table("objects/dungeon_gleeok_flame_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x43), [null, "data/seasons/partAnimations.s:part43Animations"], Sequence(4));
+
+            Table("objects/dungeon_poe_flame_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x3c), [null, "data/seasons/partAnimations.s:part3cAnimations"], Sequence(3));
+
             Table("effects/agunima_projectile", "animation-index\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tanimation\tsource",
                 F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage,
                 F.Animation, F.Source);
@@ -401,6 +409,9 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x3c, 6, 0x00);
             EnemySet(0x74, [0x00], "spr_syger_1,spr_syger_2,spr_syger_3", Sequence(6));
             EnemySet(0x75, 3, 0x00, 0x01);
+            EnemySet(0x06, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09], "spr_gleeok_1,spr_gleeok_2", Sequence(5));
+            EnemySet(0x76, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
+            EnemySet(0x7e, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
             EnemySet(0x4b, 2, 0x00);
             EnemySet(0x7d, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06], "spr_manhandla_1,spr_manhandla_2", Sequence(15));
             EnemySet(0x7c, [0x00, 0x01, 0x02], "spr_digdogger_1,spr_digdogger_2,spr_digdogger_3", Sequence(10));
@@ -506,6 +517,8 @@ internal static partial class NativeIndexCompiler
             Row(Interaction(0x17, 0x21), ["essence-3", null], [2]);
             Row(Interaction(0x17, 0x22), ["essence-4", null], [2]);
             Row(Interaction(0x17, 0x23), ["essence-5", null], [3]);
+            Row(Interaction(0x17, 0x24), ["essence-6", null], [3]);
+            Row(Interaction(0x17, 0x25), ["essence-7", null], [2]);
             Row(Interaction(0x7f, 0x01), ["pedestal", null], [0]);
             Row(Interaction(0x47, 0x18), ["glow", null], [new Pose(1, Table: "interaction69")]);
             Row(Interaction(0x4f, 0x03), ["energy-bead", null], [6, 7, 8, 9, 6, 7, 8, 9, 17, 18, 19, 20, 17, 18, 19, 20]);

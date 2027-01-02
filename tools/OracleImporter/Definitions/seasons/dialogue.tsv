@@ -12,6 +12,6 @@ objects/cukeman_text	text-id text-base64 source	tab	2f1e-2f25	object_code/common
 objects/great_fairy_text	text-id text-base64 source	tab	4100,4105	greatFairy.s:greatFairy_state3
 objects/like_like_text	text-id text-base64 source	tab	510b	object_code/common/enemies/likelike.s:likelike_stateB
 objects/vasu_shop_texts	text-id utf8-base64	tab	3000,3002-300c,300e-3010,3014-3016,3018,3011-3013,3017,3019-301a,301c-3020,3024-3028,302e,3033,3036-3037,3039-303b,3038,303c-303f	-
-opening/text	id message-base64 source	tab	0c00-0c18,1719-171a,1e00-1e06,2500-2505	text/seasons/text.yaml:TX_{id}
+opening/text	id message-base64 source	tab	0a01-0a08,0c00-0c18,1719-171a,1e00-1e06,2500-2505	text/seasons/text.yaml:TX_{id}
 rod/texts	id message-base64 source	tab	0071,0800-081b	text/seasons/text.yaml
 objects/vire_text	id message-base64 source	tab	2f12-2f18	text/seasons/text.yaml:TX_{id}

@@ -2,7 +2,9 @@ namespace Oracles;
 
 internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, RoomSession rooms,
     NativeObjectInstruction source, OracleRoomData room, SeasonsDungeonScriptDispatch scripts,
-    SeasonsDungeonScriptDispatch.Entry entry, CommonRoomEntityFactory common, LightableTorchState torches)
+    SeasonsDungeonScriptDispatch.Entry entry, CommonRoomEntityFactory common, LightableTorchState torches,
+    SeasonsGameplaySession session, Func<NativeObjectInstruction, IRoomEntity> createInteraction,
+    Func<int,int,Vector2,IRoomEntity> createPoe)
     : DungeonScriptRoomEntity(owner, new(room.Group, room.Id, source.Address, DungeonObjectKind.SharedDungeonScript,
         source.Id, source.SubId, source.Y, source.X, DungeonObjectCondition.Always, source.Source), scripts.Commands(entry), torches)
 {
@@ -16,7 +18,15 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
         _ => base.MemoryEquals(binding, value)
     };
 
-    public override int ReadMemory(string binding) => binding == "$cfc1" ? Owner.RuntimeState.ReadWramByte(0xcfc1) : base.ReadMemory(binding);
+    public override int ReadMemory(string binding) => binding switch
+    {
+        "$cfc1" => Owner.RuntimeState.ReadWramByte(0xcfc1),
+        "wActiveTriggers" => Owner.ActiveTriggers,
+        _ => base.ReadMemory(binding)
+    };
+
+    public override void ShowText(int textId, string message) => session.ShowText(textId, message);
+    public override void SetDisabledObjects(int value) => session.DisabledObjects = checked((byte)value);
 
     public override void WriteMemory(string binding, int value)
     {
@@ -35,6 +45,12 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
 
     public override void RunNativeHandler(string handler)
     {
+        if (handler.StartsWith("SpawnPoe:", StringComparison.Ordinal))
+        {
+            var args=handler.Split(':').Skip(1).Select(value=>Convert.ToInt32(value,16)).ToArray();
+            Owner.TryAllocateEnemy(_=>createPoe(args[0],args[1],new(args[3],args[2])),1);
+            return;
+        }
         if (handler.StartsWith("SpawnCrystalTrapInteraction:", StringComparison.Ordinal))
         {
             var args = handler.Split(':').Skip(1).Select(value => Convert.ToInt32(value, 16)).ToArray();
@@ -48,6 +64,56 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
         }
         switch (handler)
         {
+            case "D7spawnDarknutBridge":
+                PlaySound(SoundId.SndSolvePuzzle);
+                Owner.TryCreateBridgeSpawner(new(0x77, 8, 1));
+                break;
+            case "D7randomlyPlaceNonEnemyArmos_body":
+                byte armosTile = scripts.RandomArmosPositions[Owner.Random.Next().Value & 7];
+                room.WritePackedLayoutWithoutCollision(armosTile, 0x25);
+                room.SetUnderlyingStorageMetatile(armosTile, 0x25);
+                // getFreeEnemySlot is counted, with Y/X carrying the source and replacement tiles.
+                Owner.TryAllocateEnemy(_ => new ArmosSpawnerRoomEntity(room, 0x27, 0xa0,
+                    Owner.Random, Owner.CanAllocateEnemies), 1);
+                break;
+            case "D7MagnetBallRoom_removeChest":
+                if (room.GetPackedStorageMetatile(ScriptTilePosition) != 0xa3)
+                { SetTileHere(0xa3); Owner.TryCreatePuzzlePuff(ScriptPosition); }
+                break;
+            case "D7MagnetBallRoom_addChest":
+                if (room.GetPackedStorageMetatile(ScriptTilePosition) is not (ChestDatabase.ClosedTile or ChestDatabase.OpenedTile))
+                {
+                    SetTileHere(ChestDatabase.ClosedTile);
+                    PlaySound(SoundId.SndSolvePuzzle);
+                    Owner.TryCreatePuzzlePuff(ScriptPosition);
+                }
+                break;
+            case "D7dropKeyDownAFloor":
+                if (Owner.TryCreateGroundTreasure(CommonRoomEntityFactory.FallingSmallKey(Record)))
+                {
+                    OrRoomFlag(OracleSaveData.RoomFlag40);
+                    rooms.SaveData.SetRoomFlag(room.Group, 0x45, OracleSaveData.RoomFlag80);
+                    PlaySound(SoundId.SndSolvePuzzle);
+                }
+                break;
+            case "checkFirstPoeBeaten":
+            case "checkSecondPoeBeaten":
+                Owner.RuntimeState.SetWramByte(0xcfc1, (byte)(rooms.SaveData.HasRoomFlag(room.Group,
+                    handler == "checkFirstPoeBeaten" ? 0x56 : 0x4e, OracleSaveData.RoomFlag40) ? 1 : 0));
+                break;
+            case "interactionSetAlwaysUpdateBit": SetAlwaysUpdate(); break;
+            case "createD7Trampoline":
+                if (Owner.InteractionSlotAvailable)
+                    Owner.AddEntity(createInteraction(source.FreshInteraction(0x7c, ScriptAngle,
+                        (int)ScriptPosition.Y, (int)ScriptPosition.X)));
+                break;
+            case "darkenRoomLightly": session.Transitions.BeginNativeLightRoomDarkening(); break;
+            case "darkenRoom": session.Transitions.BeginNativeRoomDarkening(-16); break;
+            case "warpToD7Entrance":
+                session.Transitions.RequestNativeFadeOutWarp(new(room.Group, room.Id, ScriptTilePosition, 0,
+                    0, 5, 0x5b, 0x57, 0, 3, DirectFadeOut:true, NativeSource:"scriptHelp.warpToD7Entrance"));
+                break;
+            case "EnableAllObjects": SetDisabledObjects(0); break;
             case "WriteFloor": SetTileHere(Floor); break;
             case "WriteWallUpstairs": SetTileHere(WallUpstairs); break;
             case "D6setFlagBit7InRoomWithLowIndexInAngle":

@@ -113,6 +113,7 @@ internal sealed partial class SeasonsRoomTransitionController
     { if (!_subrosiaWarp) base.BeginDestinationPresentation(spawn); }
     private protected override void OnWarpFinished()
     {
+        _trampolineContinuation = false;
         if (!_subrosiaWarp) return;
         _subrosiaWarp = false; _suppressDestinationMusic = false;
         _roomView.ClearHorizontalWave(); CancelNativeWhiteFade(clearPresentation: true);

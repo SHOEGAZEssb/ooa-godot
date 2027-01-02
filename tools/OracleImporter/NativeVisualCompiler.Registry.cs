@@ -137,7 +137,7 @@ internal static partial class NativeIndexCompiler
             Register(0x2e, "thwomp");
             Register(0x30, "tektite", 0x00, 0x01);
             Register(0x31, "stalfos", 0x00, 0x02, 0x03);
-            Register(0x40, "wizzrobe", 0x00, 0x01);
+            Register(0x40, "wizzrobe", 0x00, 0x01, 0x02);
             Register(0x48, "sword-enemy", 0x00, 0x01);
             Register(0x49, "sword-enemy");
             Register(0x37, "butterfly");
@@ -158,6 +158,9 @@ internal static partial class NativeIndexCompiler
             Register(0x5c, "wall-flame-shooter", 0x00, 0x01);
             Register(0x74, "syger");
             Register(0x75, "vire");
+            Register(0x06, "gleeok");
+            Register(0x76, "poe-sister", 0x00, 0x01);
+            Register(0x7e, "poe-sister", 0x00, 0x01);
             Register(0x7c, "digdogger");
             Register(0x7d, "manhandla");
             Register(0x4b, "ball-chain-soldier");

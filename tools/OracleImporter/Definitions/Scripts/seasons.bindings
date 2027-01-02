@@ -140,6 +140,43 @@ use dungeonScripts:ancientRuinsScript_spawnHeartContainerAndStairsUp
   at 6 handler=WriteWallUpstairs
 use dungeonScripts:spawnHeartContainerCenterOfRoom as=ancientRuinsScript_spawnHeartContainerAndStairsUp
 
+use dungeonScripts:explorersCryptScript_4OrbTrampoline
+  at 0 actor=DungeonScript
+use dungeonScripts:explorersCryptScript_roomLeftOfRandomArmosRoom as=explorersCryptScript_4OrbTrampoline
+use dungeonScripts:D7buttonPressed as=explorersCryptScript_4OrbTrampoline
+use dungeonScripts:D7createTrampoline as=explorersCryptScript_4OrbTrampoline
+use dungeonScripts:explorersCryptScript_roomLeftOfRandomArmosRoom
+use dungeonScripts:D7buttonPressed as=explorersCryptScript_roomLeftOfRandomArmosRoom
+use dungeonScripts:D7createTrampoline as=explorersCryptScript_roomLeftOfRandomArmosRoom
+use dungeonScripts:explorersCryptScript_magunesuTrampoline
+use dungeonScripts:D7buttonPressed as=explorersCryptScript_magunesuTrampoline
+use dungeonScripts:D7createTrampoline as=explorersCryptScript_magunesuTrampoline
+use dungeonScripts:explorersCryptScript_4d05
+use dungeonScripts:spawnChestAfterPuff as=explorersCryptScript_4d05
+  at 3 handler=WriteChest
+use dungeonScripts:explorersCryptScript_randomlyPlaceNonEnemyArmos
+use dungeonScripts:dungeonScript_checkIfMagnetBallOnButton
+  at 1 handler=@literal group=Count2
+use dungeonScripts:explorersCryptScript_darknutBridge
+use dungeonScripts:explorersCryptScript_dropKeyDownAFloor
+use dungeonScripts:explorersCryptScript_keyDroppedFromAbove
+  at 3 handler=SpawnSmallKey
+use dungeonScripts:explorersCryptScript_1stPoeSisterRoom
+use scripts2:explorersCrypt_firstPoeSister as=explorersCryptScript_1stPoeSisterRoom
+  at 4 host=NativeYield handler=SpawnPoe:{a}:{b}:{c}:{d}
+  at 10 host=NativeYield handler=EnableAllObjects
+use dungeonScripts:explorersCryptScript_2ndPoeSisterRoom
+use scripts2:explorersCrypt_secondPoeSister as=explorersCryptScript_2ndPoeSisterRoom
+  at 4 host=NativeYield handler=SpawnPoe:{a}:{b}:{c}:{d}
+use dungeonScripts:explorersCryptScript_4FiresRoom_1
+  at 2 handler=@literal group=Count2
+use dungeonScripts:explorersCrypt_poeBeaten as=explorersCryptScript_4FiresRoom_1
+use scripts2:explorersCrypt_firesGoingOut_1 as=explorersCryptScript_4FiresRoom_1
+use dungeonScripts:explorersCryptScript_4FiresRoom_2
+  at 2 handler=@literal group=Count2
+use dungeonScripts:explorersCrypt_poeBeaten as=explorersCryptScript_4FiresRoom_2
+use scripts2:explorersCrypt_firesGoingOut_2 as=explorersCryptScript_4FiresRoom_2
+
 table cutscenes/enemy_clear_chest_commands
 use commonScripts:createChestWhenNoEnemiesScript
   at 1 actor=Chest

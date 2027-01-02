@@ -2523,7 +2523,7 @@ internal sealed partial record TasObjectSlots
             }
             if (actor is TrampolineRoomEntity trampoline)
             {
-                slot.SetIdentityAndState(0x7c, 0, trampoline.NativeState);
+                slot.SetIdentityAndState(0x7c, trampoline.NativeSubId, trampoline.NativeState);
                 slot.fields["counter1"] = trampoline.NativeCounter1;
                 slot.fields["angle"] = trampoline.NativeAngle;
                 slot.fields["visible"] = trampoline.Visible;

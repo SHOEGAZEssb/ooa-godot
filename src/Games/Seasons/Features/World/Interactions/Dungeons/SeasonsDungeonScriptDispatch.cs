@@ -8,12 +8,18 @@ internal sealed class SeasonsDungeonScriptDispatch
 
     private readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> _programs;
     internal readonly (byte Position, byte Tile)[] Statues;
+    internal readonly byte[] RandomArmosPositions;
 
     internal SeasonsDungeonScriptDispatch(string root)
     {
         _programs = new(CutsceneCommandCatalog.LoadPrograms(root + "cutscenes/dungeon_scripts.tsv"), StringComparer.Ordinal);
         foreach (var program in CutsceneCommandCatalog.LoadPrograms(root + "cutscenes/disappearing_chest.tsv"))
             _programs.Add(program.Key, program.Value);
+        var armos = GeneratedTable.Load(root + "objects/explorers_crypt_armos.tsv",
+            new("D7randomlyPlaceNonEnemyArmos", GeneratedTableKeySemantics.Unique,
+                ["positions","source"], ["source"], headerRequired:true)).Rows.Single();
+        RandomArmosPositions = armos.SplitRequired(0, ',').Select(byte.Parse).ToArray();
+        if (RandomArmosPositions.Length != 8) throw armos.Invalid(0, "eight native Armos positions");
         var statues = GeneratedTable.Load(root + "objects/poison_moth_statues.tsv",
             new("D3StatuePuzzleCheck", GeneratedTableKeySemantics.Unique,
                 ["position", "tile"], ["position"], headerRequired: true));

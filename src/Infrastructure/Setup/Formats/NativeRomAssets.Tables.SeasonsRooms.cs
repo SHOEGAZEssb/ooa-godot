@@ -26,14 +26,23 @@ internal sealed partial class NativeRomAssets
         }
         Table("objects/rupee_rooms", rows.ToString());
 
-        rows.Clear().Append("# room\tceiling-masks\tsource\n");
-        foreach (string label in new[] { "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43",
-            "trampoline_group4Roomb4", "trampoline_group4Roomc1", "trampoline_group4Roomc2", "trampoline_group4Roomd3" })
+        rows.Clear().Append("# group\troom\tceiling-masks\tsecond-ceiling-masks\tsource\n");
+        foreach (var (group, room, twoFloors) in new (int, int, bool)[]
         {
-            var masks = Enumerable.Range(0, 11).Select(y => Word(_symbols[label] + y * 2));
-            rows.Append($"{label[^2..]}\t{string.Join(',', masks)}\t{label}\n");
+            (4,0x3e,false),(4,0x3f,false),(4,0x43,false),(4,0xb4,false),(4,0xc1,false),
+            (4,0xc2,false),(4,0xd3,false),(5,0x37,false),(5,0x38,true),(5,0x3a,true),
+            (5,0x45,false),(5,0x49,false),(5,0x4d,false)
+        })
+        {
+            string label = $"trampoline_group{group}Room{room:x2}";
+            string Masks(int floor) => string.Join(',', Enumerable.Range(0, 11)
+                .Select(y => Word(_symbols[label] + (floor * 11 + y) * 2)));
+            rows.Append($"{group:x2}\t{room:x2}\t{Masks(0)}\t{(twoFloors ? Masks(1) : "-")}\t{label}\n");
         }
         Table("objects/trampoline_ceilings", rows.ToString());
+
+        Table("objects/explorers_crypt_armos", "# positions\tsource\n" +
+            $"{string.Join(',', Bytes("D7randomlyPlaceNonEnemyArmos_body@armosPositions", 8))}\tD7randomlyPlaceNonEnemyArmos_body@armosPositions\n");
 
         const string pattern = "d4floorTrapRoom_tilesToBreak";
         const string traps = "seasonsTable_0c_694c";
@@ -92,6 +101,21 @@ internal sealed partial class NativeRomAssets
             rows.Append($"{sequence}\t{step}\t{Operand(label,2)}\t{Operand(label,1)}\t{label}\n");
         }
         Table("objects/lost_woods_sequences",rows.ToString());
+        rows.Clear().Append("# label\tvalues\n");
+        Range("table_5e6b", 8);
+        Range("table_5e73", 8);
+        Range("table_5e9b", 8);
+        Range("flags_5f35", 2);
+        Range("table_5f37", 4);
+        Range("table_601e", 16);
+        Range("table_6047", 4);
+        Range("seasonsTable_10_6c5b", 16);
+        Table("objects/poe_sisters", rows.ToString());
+        rows.Clear().Append("# label\tvalues\n");
+        Range("gleeokWanderAngles", 64);
+        Range("enemyCode06@subid2@stateB@var03_01@table_6a54", 8);
+        Range("partCode43@table_7245", 6);
+        Table("objects/gleeok", rows.ToString());
         rows.Clear().Append("# delay\tposition\n");
         byte[] floorTrap = Bytes("partCode0a@subid4@crackedTileTable", 67);
         if (floorTrap[^1] != 0) throw new System.IO.InvalidDataException("Ancient Ruins floor trap missing terminator.");

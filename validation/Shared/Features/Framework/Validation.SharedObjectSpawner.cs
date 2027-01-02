@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
                 (0x31, 0, EnemyHandlerKind.Stalfos, 0xa8), (0x31, 2, EnemyHandlerKind.Stalfos, 0xa8),
                 (0x31, 3, EnemyHandlerKind.Stalfos, 0xa8), (0x49, 0, EnemyHandlerKind.SwordEnemy, 0xa0),
-                (0x40, 0, EnemyHandlerKind.Wizzrobe, 0x2f), (0x40, 1, EnemyHandlerKind.Wizzrobe, 0x2f),
+                (0x40, 0, EnemyHandlerKind.Wizzrobe, 0x2f), (0x40, 1, EnemyHandlerKind.Wizzrobe, 0x2f), (0x40, 2, EnemyHandlerKind.Wizzrobe, 0x2f),
                 (0x45, 0, EnemyHandlerKind.Pincer, 0x32) })
             {
                 var handler = native.Single(entry => entry.Id == id && entry.SubId == subId);

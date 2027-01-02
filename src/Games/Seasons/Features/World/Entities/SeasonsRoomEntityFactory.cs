@@ -186,6 +186,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         FacadeHoleSpawn hole => new FacadeHoleRoomEntity(hole.Target, room, owner, Facade),
         MothulaChildSpawn moth => new MothulaChildRoomEntity(new(moth, owner, PoisonMoth, room), owner),
         MothulaFlameSpawn flame => new MothulaFlameRoomEntity(flame, PoisonMoth, owner, room),
+        PoeSwordPartSpawn sword => new PoeSwordPartRoomEntity(sword.Parent, owner),
+        PoeFlameSpawn flame => new PoeFlameRoomEntity(flame, owner),
+        GleeokFlameSpawn flame => new GleeokFlameRoomEntity(flame, owner, room),
+        PoeDarkRoomSpawn dark => CreatePoeDarkPart(dark, room),
         AgunimaProjectileSpawn shot => new AgunimaProjectileRoomEntity(shot, DancingDragon.Projectile, owner, room),
         DodongoFireballSpawn fire => new DodongoFireballRoomEntity(fire, Dodongo, owner),
         BrotherGoriyaSpawn brother => CreateBrotherGoriya(
@@ -705,9 +709,12 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
             {Id:0x6c,SubId:0 or 1}=>new SeasonsRosaChaseRoomEntity(session,TalkNpcs,source,room),
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
-            { Id: 0x7c, SubId: 0 } => new TrampolineRoomEntity(source, room, session,
+            { Id: 0x66, SubId: 0 or 1 } => new SeasonsArmosButtonPuzzle(session, source, room),
+            { Id: SeasonsInteractionId.Miscellaneous1, SubId: 0x23 or 0x24 } =>
+                new SeasonsDungeonOrderedTrigger(session, source, room),
+            { Id: 0x7c, SubId: 0 or 1 } => new TrampolineRoomEntity(source, room, session,
                 _trampoline ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "trampoline")),
-            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is >= 1 and <= 6 => new DungeonEssence(
+            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is >= 1 and <= 8 => new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
@@ -746,10 +753,29 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         return entry.Kind switch
         {
             SeasonsDungeonScriptDispatch.Handler.Program =>
-                new SeasonsDungeonScriptRoomEntity(owner, rooms, source, room, scripts, entry, _common, _torches),
+                new SeasonsDungeonScriptRoomEntity(owner, rooms, source, room, scripts, entry, _common, _torches, session,
+                    instruction => CreateStreamInteraction(instruction, room, default) ?? throw new InvalidOperationException("Missing native trampoline binding."),
+                    (id,sub,position) => CreatePoeSister(new(AssetRoot,id,sub,
+                        ObjectCollisionDatabase.For(AssetRoot).EnemyMode(id),0,0,"scripts2.explorersCrypt_PoeSister"),room,position)),
             SeasonsDungeonScriptDispatch.Handler.TriggerChest => _common.CreateTriggerChest(source, room),
             _ => throw new NotSupportedException($"{source.Source}: INTERAC $20:${source.SubId:x2} script {entry.Script} is unbound.")
         };
+    }
+
+    private IRoomEntity CreatePoeSister(EnemyCombatSourceDescriptor source,OracleRoomData room,Vector2 position)
+    {
+        if(source.SubId==1&&_torches is not DarkRoomState)
+            _torches=new DarkRoomState(room,LightableTorchDatabase.For(AssetRoot),transitionOwnsPalette:true,initialParameter:0);
+        return new PoeSisterRoomEntity(new PoeSisterCharacter(session,room,_torches,position,source.Id,source.SubId),source,session);
+    }
+
+    private IRoomEntity CreatePoeDarkPart(PoeDarkRoomSpawn spawn,OracleRoomData room)
+    {
+        if(spawn.State is not DarkRoomState dark)throw new InvalidOperationException("Paired Poe room requires its shared darkness owner.");
+        dark.InitializeNativeCounts(4,4);
+        return new DarkRoomHandlerRoomEntity(new(room.Group,room.Id,0,DarkRoomDatabaseObjectKind.Handler,
+            PartId.DarkRoomHandler,0,0,0,0,0,"-","poeSister2.s:@state0"),room,
+            LightableTorchDatabase.For(AssetRoot),dark,owner,initialLitCount:4);
     }
 
     private IRoomEntity CreateGashaSpot(NativeObjectInstruction source, OracleRoomData room)
@@ -894,6 +920,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             EnemyHandlerKind.Magunesu => MagunesuCharacter.Create(owner, room, position, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Syger => SygerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Digdogger => DigdoggerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
+            EnemyHandlerKind.Gleeok => GleeokCharacter.Spawner(position,owner,room,handler.CombatSource(source,killableIndex)),
+            EnemyHandlerKind.PoeSister => CreatePoeSister(handler.CombatSource(source,killableIndex),room,position),
             EnemyHandlerKind.Manhandla => ManhandlaCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Gohma => GohmaCharacter.Spawner(position, owner, room, DancingDragon,
                 handler.CombatSource(source, killableIndex)),

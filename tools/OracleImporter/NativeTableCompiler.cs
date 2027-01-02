@@ -266,6 +266,12 @@ internal static partial class NativeIndexCompiler
             "staticGashaSeed", "underwaterGashaSeed", "staticHeartPiece", "table_675a",
             "table_6661", "trampoline_group4Room3e", "trampoline_group4Room3f", "trampoline_group4Room43",
             "trampoline_group4Roomb4", "trampoline_group4Roomc1", "trampoline_group4Roomc2", "trampoline_group4Roomd3",
+            "D7randomlyPlaceNonEnemyArmos_body@armosPositions",
+            "enemyCode06@subid2@stateB@var03_01@table_6a54", "partCode43@table_7245",
+            "table_5e6b", "table_5e73", "table_5e9b", "flags_5f35", "table_5f37",
+            "table_601e", "table_6047", "seasonsTable_10_6c5b",
+            "trampoline_group5Room37", "trampoline_group5Room38", "trampoline_group5Room3a",
+            "trampoline_group5Room45", "trampoline_group5Room49", "trampoline_group5Room4d",
             "updateTextbox@standardTextStatef",
         ];
         foreach (string name in shared.Concat(gameSpecific))
@@ -290,6 +296,9 @@ internal static partial class NativeIndexCompiler
                 sites.Add(new(Path.GetFileName(path), [Convert.ToInt32(entry.Name.Substring("interactionCode".Length, 2), 16), mark.Span.Start.Line]));
             }
         }
+
+        if (game == "seasons")
+            bindings.Addresses.TryAdd("gleeokWanderAngles", (int)symbols["bank:0f:table_6d14"]!);
 
         // the enemy common code is replicated in each of the enemy banks.
         string prefix = game == "ages" ? "bank:0d:" : "bank:0c:";

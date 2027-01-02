@@ -168,6 +168,7 @@ internal static class CutsceneCommandCatalog
                 path, physicalLine, source, payload),
             "jumptablememoryyield" => ParseMemoryJumpTable(
                 path, physicalLine, source, payload, yieldAfterJump: true),
+            "stopifroomflagset" => new CutsceneStopIfRoomFlagCommand(source, Hex(path, physicalLine, "arg0", arg0)),
             "jumpifroomflagset" => new CutsceneRoomFlagBranchCommand(
                 source,
                 Hex(path, physicalLine, "arg0", arg0),
@@ -835,6 +836,9 @@ internal sealed record CutsceneSetAngleAndAnimationCommand(
 {
     public CutsceneActorId ActorId { get; } = new(Actor);
 }
+
+internal sealed record CutsceneStopIfRoomFlagCommand(CutsceneCommandSource Source, int Flag)
+    : CutsceneCommand(Source);
 
 internal sealed record CutsceneRoomFlagBranchCommand(
     CutsceneCommandSource Source,

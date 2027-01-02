@@ -10,13 +10,13 @@ public partial class Player
     private int _reboundAngle;
     internal bool TrampolineActive => _trampolinePhase != TrampolinePhase.None;
 
-    internal void LaunchFromTrampoline(Vector2 center, bool blocked)
+    internal void LaunchFromTrampoline(Vector2 center, byte mode)
     {
         // scriptHelp.trampoline_bounce queues state $09 and copies only the
         // coordinate high bytes. The next normal Link visit accepts the force
         // state; state09 substate0 then initializes on the following visit.
         CopyNativeObjectPositionHighBytes(center);
-        _inventory.RuntimeState.SetField("wcc50", blocked ? (byte)1 : (byte)0);
+        _inventory.RuntimeState.SetField("wcc50", mode);
         _inventory.RuntimeState.SetField("wLinkForceState", 9);
         _trampolinePhase = TrampolinePhase.Requested;
     }
@@ -91,6 +91,19 @@ public partial class Player
                 break;
         }
         QueueRedraw();
+    }
+
+    internal bool ResumeTrampolineFromArrival()
+    {
+        var memory = _inventory.RuntimeState;
+        int mode = memory.ReadField("wcc50");
+        if ((mode & 0x80) == 0) return false;
+        // warpTransition6_00 selects state $09 directly, not the
+        // ordinary landing/fall handler. Its next visit initializes.
+        memory.SetField("wcc50", (byte)((mode >> 1) & 0x0f));
+        NativeLinkSubstate = 0;
+        _trampolinePhase = TrampolinePhase.Initialize;
+        return true;
     }
 
     internal bool AdvanceTrampolineArrival(bool initializing)

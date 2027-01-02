@@ -523,6 +523,7 @@ public class RoomTransitionController : IDisposable
 		_warpPhase = _roomLoadColumnReveal ? WarpPhase.RoomLoadColumnReveal : WarpPhase.FadeIn;
 	}
 	private protected virtual void OnWarpFinished() { }
+	private protected virtual bool RetainLinkStateOnWarpFinish => false;
 	private protected virtual bool TryResolveTileWarp(OracleRoomData room, int position, byte tile, out Warp warp, out bool staircaseCue)
 	{
 		staircaseCue = false;
@@ -2177,7 +2178,8 @@ public class RoomTransitionController : IDisposable
 
 	private protected void FinishWarp()
 	{
-		_entities.RuntimeState.SetField("wScrollMode", 1);
+        bool retainedArrivalState = RetainLinkStateOnWarpFinish;
+        if (!retainedArrivalState) _entities.RuntimeState.SetField("wScrollMode", 1);
 		// cutscene04/05 retain the active rider object and its animation cursor.
 		// Completing the palette must not run the ordinary Link warp reset.
 		bool retainedMount = (_roomPackArrival is not null || _pendingWarp.MountedArrival) &&
@@ -2187,7 +2189,7 @@ public class RoomTransitionController : IDisposable
 		// cannot reinitialize that object's state, counters or animation.
 		bool retainedLinkSpecialObject = _player.NativeObjectSlotAllocated &&
 			_entities.RuntimeState.ReadWramByte(0xd001) == SpecialObjectId.LinkCutscene;
-		if (!retainedMount && !retainedLinkSpecialObject)
+		if (!retainedMount && !retainedLinkSpecialObject && !retainedArrivalState)
 		{
 			// Full room loads clear Object.angle. Ordinary standing handlers do
 			// not write it; warpTransition3 explicitly selects up/down even for

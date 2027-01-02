@@ -34,6 +34,7 @@ jumpifmemoryeqyieldonmiss	jumpifmemoryset	6	CutsceneMemoryBranchYieldOnMissComma
 jumptablememory	jumptable_objectbyte	2+table	CutsceneMemoryJumpTableCommand	none	none	none	memory-jump-table	continue	-	memory-read	Index a normalized branch table with a binding.
 jumptablememoryyield	jumptable_memoryaddress	2+table	CutsceneMemoryJumpTableYieldCommand	none	none	none	memory-jump-table	yield	-	memory-read	Relocate the selected memory-address table target and end this update.
 jumpifroomflagset	jumpifroomflagset	4	CutsceneRoomFlagBranchCommand	none	hex	decimal	none	continue	-	room-flag-read	Branch when a room flag is set.
+stopifroomflagset	stopifitemflagset|stopifroomflag40set|stopifroomflag80set	1	CutsceneStopIfRoomFlagCommand	none	hex	none	none	continue|end	-	room-flag-read	End the active script when its room flag is set, even for programs ending with a loop.
 jumpiftradeitemeq	jumpiftradeitemeq	4	CutsceneTradeItemBranchCommand	none	hex	decimal	none	continue|yield	-	trade-item-read	Branch when the obtained trade item matches. Only a higher held item continues this update.
 jumpiftextoptioneq	jumpiftextoptioneq	4	CutsceneTextOptionBranchCommand	none	hex	decimal	none	continue	-	text-option-read	Branch on the selected text option.
 scriptjump	scriptjump	2	CutsceneBranchCommand	none	decimal	none	none	continue	-	-	Jump and continue dispatch.

@@ -20,7 +20,7 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => !Finished && _state[State] == 0;
     public bool UpdatesDuringDialogue => NativeInitializationPending;
-    public bool UpdatesDuringRoomEntityFreeze => NativeInitializationPending;
+    public bool UpdatesDuringRoomEntityFreeze => NativeInitializationPending || (_state[Enabled] & 0x80) != 0;
     public Node2D? PresentationNode => null;
     public override bool ScriptExecutionBlocked => DialogueOpen || owner.RuntimeState.ReadField("wLinkDeathTrigger") != 0;
     public override bool DialogueOpen => owner.IsScriptTextActive();
@@ -94,6 +94,10 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
         if (binding != "wDisableLinkCollisionsAndMenu" || value != 0) throw UnsupportedCommand(binding);
         owner.EnableLinkCollisionsAndMenu();
     }
+
+    protected void SetAlwaysUpdate() => _state[Enabled] |= 0x80;
+
+    public override byte ScriptTilePosition => checked((byte)((int)ScriptPosition.Y & 0xf0 | (int)ScriptPosition.X >> 4));
 
     public override void SetActorCoordinates(string actor, int y, int x)
     {

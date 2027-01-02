@@ -13,6 +13,8 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
     }
     private protected override void CommitScreenTransition(Vector2I direction)=>
         SeasonsLostWoodsTransitions.Shared.Commit(_entities.RuntimeState,_rooms.ActiveGroup,_rooms.CurrentRoom.Id,direction);
+    private bool _trampolineContinuation;
+    private protected override bool RetainLinkStateOnWarpFinish => _trampolineContinuation;
     // checkDarkenRoom skips the solved Snake's Remains entrance.
     private protected override bool SkipDungeonDarkening(OracleRoomData room) =>
         room is { Group: 4, Id: 0x39 } && _rooms.SaveData.HasRoomFlag(room.Group, room.Id, OracleSaveData.RoomFlag80);
@@ -37,7 +39,20 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
     private protected override bool AdvanceDestinationFall(bool initializing)
     {
         if (_warps.HandlerFor(_pendingWarp.DestinationTransition) == WarpTransitionHandler.Trampoline)
+        {
+            if (initializing && _player.ResumeTrampolineFromArrival())
+            {
+                _trampolineContinuation = true;
+                return true;
+            }
+            if (_trampolineContinuation)
+            {
+                _player.AdvanceTrampoline((int)WorldToGameplayScreen(_player.Position).Y, LaunchToFloorAbove,
+                    frames => _entities.BeginScreenShake(frames));
+                return true;
+            }
             return _player.AdvanceTrampolineArrival(initializing);
+        }
         if (_warps.HandlerFor(_pendingWarp.DestinationTransition) != WarpTransitionHandler.HollyFall)
             return base.AdvanceDestinationFall(initializing);
 

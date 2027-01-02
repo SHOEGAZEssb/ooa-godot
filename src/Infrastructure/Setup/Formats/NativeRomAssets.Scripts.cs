@@ -113,6 +113,7 @@ internal sealed partial class NativeRomAssets
             next[scope] = i + 1;
         }
         var ends = next;
+        var lastOpcode = table.Sites.GroupBy(Scope).ToDictionary(group => group.Key, group => _rom[group.Last().Offset]);
         next = new(StringComparer.Ordinal);
         foreach (var site in table.Sites)
         {
@@ -324,7 +325,13 @@ internal sealed partial class NativeRomAssets
                         }, Target(Word(at + site.Size - 2)), ScriptBinding(handler, at));
                     break;
                 case >= 0xcd and <= 0xcf:
-                    Row("jumpifroomflagset", (1 << (op - 0xcd + 5)).ToString("x2"), Number(ends[scope] - 1));
+                    string stopFlag = (1 << (op - 0xcd + 5)).ToString("x2");
+                    if (lastOpcode[scope] == 0)
+                        Row("jumpifroomflagset", stopFlag, Number(ends[scope] - 1));
+                    else
+                        // A native stop opcode ends the script itself, even
+                        // if its program has a terminal loop rather than end.
+                        Row("stopifroomflagset", stopFlag);
                     break;
                 case 0xd3: Row("checkflagset", A, Word(at + 2).ToString("x4")); break;
                 case 0xd4 or 0xd5: Row("checkmemoryeq", op == 0xd4 ? B : C, payload: ScriptBinding(handler, at)); break;

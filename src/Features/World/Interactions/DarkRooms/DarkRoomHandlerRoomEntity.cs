@@ -28,7 +28,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
         DarkRoomDatabaseRecord record,
         OracleRoomData room,
         LightableTorchDatabase data,
-        DarkRoomState state, RoomEntityManager entities)
+        DarkRoomState state, RoomEntityManager entities, int initialLitCount = 0)
     {
         if (record is not
             { Kind: DarkRoomDatabaseObjectKind.Handler, Id: PartId.DarkRoomHandler, SubId: 0 or 1 })
@@ -41,6 +41,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
         _data = data;
         _state = state;
         _entities = entities;
+        _lastLitCount = initialLitCount;
     }
 
     public void SetTransitionDrawOffset(Vector2 offset) { }
@@ -94,7 +95,8 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
     private void InitializeTorches(ICollection<RoomEntitySpawn> spawns)
     {
         _room.RequireLargeLayout("PART_DARK_ROOM_HANDLER $08");
-        int count = 0;
+        // Some native births set counter1 to existing lit torches before the scan.
+        int count = _state.TotalTorches;
         for (int index = 0; index < _room.Layout.Length; index++)
         {
             if (_room.Layout[index] != _data.UnlitTile)

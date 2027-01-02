@@ -439,6 +439,12 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 return jumpTable is CutsceneMemoryJumpTableYieldCommand
                     ? CommandResult.Yield : CommandResult.Continue;
 
+            case CutsceneStopIfRoomFlagCommand stop:
+                if (!host.RoomFlagSet(stop.Flag)) return CommandResult.Continue;
+                host.ScriptEnded();
+                Active = false;
+                return CommandResult.End;
+
             case CutsceneRoomFlagBranchCommand branch:
                 if (host.RoomFlagSet(branch.Flag))
                     _nextInstruction = branch.TargetCommand;
