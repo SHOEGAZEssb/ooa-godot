@@ -205,6 +205,15 @@ gfx/spr_omuai_2.png	gfx_compressible/seasons/spr_omuai_2.png
 gfx/spr_onox_1.png	gfx_compressible/seasons/spr_onox_1.png
 gfx/spr_onox_2.png	gfx_compressible/seasons/spr_onox_2.png
 gfx/spr_onox_3.png	gfx_compressible/seasons/spr_onox_3.png
+gfx/spr_onox_4.png	gfx_compressible/seasons/spr_onox_4.png
+gfx/spr_dragononox_1.png	gfx_compressible/seasons/spr_dragononox_1.png
+gfx/spr_dragononox_2.png	gfx_compressible/seasons/spr_dragononox_2.png
+gfx/gfx_dragononox_1.png	gfx_compressible/seasons/gfx_dragononox_1.png
+gfx/gfx_dragononox_2.png	gfx_compressible/seasons/gfx_dragononox_2.png
+objects/map_dragononox_1.bin	gfx_compressible/seasons/map_dragononox_1.bin
+objects/map_dragononox_2.bin	gfx_compressible/seasons/map_dragononox_2.bin
+objects/flg_dragononox_1.bin	gfx_compressible/seasons/flg_dragononox_1.bin
+objects/flg_dragononox_2.bin	gfx_compressible/seasons/flg_dragononox_2.bin
 gfx/spr_pedestal_ice.png	gfx_compressible/seasons/spr_pedestal_ice.png
 gfx/spr_pincer_pokey_armos.png	gfx_compressible/common/spr_pincer_pokey_armos.png
 gfx/spr_piratians.png	gfx_compressible/seasons/spr_piratians.png

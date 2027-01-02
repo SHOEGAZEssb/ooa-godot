@@ -33,6 +33,7 @@ internal static partial class NativeIndexCompiler
                 F.Damage, F.Health, F.EffectValue, F.EffectValue, F.EncodedAnimation, F.Source);
             foreach (int id in new[] { 0x23, 0x24, 0x26 })
                 Row(Part((byte)id), [id.ToString("x2"), null, $"data/seasons/partData.s:part{id:x2};data/seasons/partAnimations.s:part{id:x2}Animations"], [new Pose(0, Format.Full)]);
+            Row(Part(0x28), ["28", null, "data/seasons/partData.s:part28;data/seasons/partAnimations.s:part28Animations"], [new Pose(0, Format.Full), new Pose(1, Format.Full)]);
             Row(Part(0x2c), ["2c", null, "data/seasons/partData.s:part2c;data/seasons/partAnimations.s:part2cAnimations"], [new Pose(0, Format.Full), new Pose(1, Format.Full), new Pose(2, Format.Full), new Pose(3, Format.Full)]);
 
             Table("effects/aquamentus_projectile", "sprites\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64",
@@ -98,6 +99,16 @@ internal static partial class NativeIndexCompiler
                 F.Animation, F.Source);
             Row(Part(0x42), ["0", null, "mothulaProjectile2.s:partCode42"], [0]);
             Row(Part(0x42), ["1", null, "mothulaProjectile2.s:partCode42"], [1]);
+
+            // The final castle's physical parts use their original animation
+            // pointers, while the dragon body uses separate BG maps.
+            foreach (var (id, name, count) in new (byte, string, int)[]
+                { (0x47,"onox_mace",5), (0x48,"onox_rocks",3), (0x49,"onox_wind",1), (0x4f,"din_crystal",1) })
+            {
+                Table("objects/" + name, "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                    F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+                Row(Part(id), [null, $"data/seasons/partAnimations.s:part{id:x2}Animations"], Sequence(count));
+            }
 
             Table("objects/dungeon_gleeok_flame_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
@@ -424,6 +435,8 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x75, 3, 0x00, 0x01);
             EnemySet(0x77, [0x00, 0x01], "spr_frypolar_1,spr_frypolar_2", [0]);
             EnemySet(0x7f, [0x00, 0x01, 0x02, 0x03, 0x04], "spr_medusahead_1,spr_medusahead_2,spr_medusahead_3", Sequence(5));
+            EnemySet(0x02, [0x00, 0x01, 0x02], "spr_onox_1,spr_onox_2,spr_onox_4", Sequence(6));
+            EnemySet(0x05, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09], "spr_dragononox_1,spr_dragononox_2", Sequence(16));
             EnemySet(0x06, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09], "spr_gleeok_1,spr_gleeok_2", Sequence(5));
             EnemySet(0x76, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
             EnemySet(0x7e, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
@@ -463,7 +476,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x35, [0x00, 0x01, 0x02], null, [new Pose(0, Format.AtLabel), new Pose(1, Format.AtLabel), 2, 3, new Pose(4, Format.SecondLabel), new Pose(5, Format.SecondLabel), new Pose(6, Format.AtLabel), new Pose(7, Format.AtLabel)]);
             // Facade keeps animating while hidden after its terminal $ff parameter.
             // Retain the native contiguous stream, including its following loop.
-            EnemySet(0x71, [0x00], null, [0, 1, new Pose(2, Format.ThroughLoop)]);
+            EnemySet(0x71, [0x00, 0x01], null, [0, 1, new Pose(2, Format.ThroughLoop)]);
             EnemySet(0x13, 1, 0x00);
             EnemySet(0x23, 2, 0x00);
             EnemySet(0x4d, 1, 0x00);

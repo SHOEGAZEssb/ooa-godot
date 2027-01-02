@@ -3,8 +3,8 @@ namespace Oracles;
 internal sealed class FacadeRoomEntity(FacadeCharacter actor, EnemyCombatSourceDescriptor source, Action<int> sound)
     : CombatEnemyRoomEntityAdapter<FacadeCharacter>(actor, actor.SetTransitionDrawOffset,
         EnemyCombatDescriptor.WithContactDamage(source, actor, 0, actor.TakeSwordHit, actor.TakeBurnHit,
-            (_, _) => { }, sound, deathPuffAllowed: () => false,
-            completedOutcome: () => RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex))),
+            (_, _) => { }, sound, deathPuffAllowed: () => !actor.IsMiniboss,
+            completedOutcome: () => actor.IsMiniboss ? RoomEnemyOutcome.BossTeardown(source.KillableEnemyIndex) : RoomEnemyOutcome.EnemyDie(source.KillableEnemyIndex))),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame, spawns);

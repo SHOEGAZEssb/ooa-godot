@@ -25,7 +25,7 @@ internal sealed partial class NativeRomAssets
         if (!_ages)
         {
             rows.Append(profileHeader);
-            foreach (int id in new[] { 0x23, 0x24, 0x26 })
+            foreach (int id in new[] { 0x23, 0x24, 0x26, 0x28 })
             {
                 Mask($"active-{id:x2}", $"data/seasons/partActiveCollisions.s:part{id:x2}", id, part: true);
                 int mode = Operand("partData", id * 8 + 1) & 0x7f;
@@ -33,6 +33,8 @@ internal sealed partial class NativeRomAssets
                     CollisionTypeCount, mode * CollisionTypeCount);
             }
             ArrayData("fire-intervals", "object_code/common/parts/fallingFire.s", "table_554f", 4);
+            Values("fairy-speeds", "object_code/common/parts/smallFairy.s:@table_5666", "partCode28@table_5666", 4);
+            ArrayData("fairy-offsets", "object_code/common/parts/smallFairy.s", "table_56f5", 16);
             ArrayData("flame-radii", "object_code/seasons/parts/wallFlameShooterFlames.s", "partCode26@table_66d2", 3);
             const string cannon = "object_code/seasons/parts/arrowShooter.s";
             ArrayData("cannon-arrow-offsets", cannon, "table_6669", 8);

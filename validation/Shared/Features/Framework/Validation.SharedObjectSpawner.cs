@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 201 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 45 ||
+            FailIf(native.Length != 204 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 45 ||
                 native.Single(entry => entry.Id == 0x06) is not { Handler: EnemyHandlerKind.Gleeok, CollisionMode: 0x8d, SupportsStandaloneConstruction: false } ||
                 native.Count(entry => entry.Handler == EnemyHandlerKind.PoeSister) != 4 ||
                 native.Where(entry => entry.Handler == EnemyHandlerKind.PoeSister).Any(entry => entry.CollisionMode != 0x46 || entry.SupportsStandaloneConstruction) ||
@@ -164,7 +164,8 @@ public sealed partial class ValidationRoot
                 native.Single(entry => entry.Id == 0x4d) is not {Handler:EnemyHandlerKind.HardhatBeetle,CollisionMode:0xb6,SupportsStandaloneConstruction:true} ||
                 native.Single(entry => entry.Id == EnemyId.Spark) is not { Handler: EnemyHandlerKind.Spark, CollisionMode: 0x96, SupportsStandaloneConstruction: true } ||
                 native.Single(entry => entry.Id == EnemyId.PolsVoice) is not { Handler: EnemyHandlerKind.PolsVoice, CollisionMode: 0xa1, SupportsStandaloneConstruction: true } ||
-                native.Single(entry => entry.Id == SeasonsEnemyId.Facade) is not { Handler: EnemyHandlerKind.Facade, CollisionMode: 0x0f } ||
+                native.Count(entry => entry.Id == SeasonsEnemyId.Facade) != 2 ||
+                native.Where(entry => entry.Id == SeasonsEnemyId.Facade).Any(entry => entry.SubId is not (0 or 1) || entry.Handler != EnemyHandlerKind.Facade || entry.CollisionMode != 0x0f) ||
                 native.Single(entry => entry.Id == SeasonsEnemyId.Dodongo) is not { Handler: EnemyHandlerKind.Dodongo, CollisionMode: 0xc9 } ||
                 native.Single(entry => entry.Id == EnemyId.Thwimp) is not { Handler: EnemyHandlerKind.Thwomp, CollisionMode: 0xa6 } ||
                 native.Single(entry => entry.Id == EnemyId.Thwomp) is not { Handler: EnemyHandlerKind.Thwomp, CollisionMode: 0xa7 } ||

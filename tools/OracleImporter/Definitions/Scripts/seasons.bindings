@@ -198,6 +198,9 @@ use dungeonScripts:swordAndShieldMazeScript_tripleEyesNearStart
 use dungeonScripts:spawnChestAfterPuff as=swordAndShieldMazeScript_tripleEyesNearStart
   at 3 handler=WriteChest
 
+use dungeonScripts:onoxsCastleScript_setFlagOnAllEnemiesDefeated
+use dungeonScripts:onoxsCastleScript_resetRoomFlagsOnDungeonStart
+
 table cutscenes/d8_armos_pattern
 on setstate host=NativeYield handler=State:@hex1
 on spawnitem host=Default

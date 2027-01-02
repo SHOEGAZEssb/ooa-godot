@@ -661,6 +661,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsMedusaStoneRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldMedusaRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldMazeBossPlaythrough, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOnoxCastleGauntletRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldSlingshotChestPlaythrough, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldEyeStatuesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldFrozenLavaRom, requiresRom: true, usesAgesFixture: false);

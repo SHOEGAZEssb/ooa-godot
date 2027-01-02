@@ -5,6 +5,8 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
 {
     private readonly RoomEntityManager _world;
     private readonly FacadeData _data;
+    private readonly int _subId;
+    internal bool IsMiniboss => _subId==0;
     private bool _collision;
     private bool _dying;
     private bool _deathDispatchReady;
@@ -20,6 +22,7 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
     {
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true,
             deferNativeInitialization: true);
+        _subId=record.SubId;
         _world = world;
         _data = data;
         Name = "Facade";
@@ -43,6 +46,7 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
                 _collision = false;
                 foreach (var beetle in _world.Entities<BeetleCharacter>()) beetle.KillFromParent();
             }
+            if(!IsMiniboss){Finish();return;}
             Counter = AdvanceBossDeath(_world, SeasonsEnemyId.Facade, ref _dying, Counter, spawns);
             return;
         }
@@ -51,8 +55,8 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
         {
             case 0:
                 Position = new Vector2(120, 88) + (Position - Position.Floor());
-                State = 8;
-                _world.InitializeBossRoom();
+                if(IsMiniboss){State = 8;_world.InitializeBossRoom();}
+                else {State=9;Counter=60;}
                 return;
             case 8:
                 if (OracleObjectPosition.HighByte(target.Y) < 0x58) return;

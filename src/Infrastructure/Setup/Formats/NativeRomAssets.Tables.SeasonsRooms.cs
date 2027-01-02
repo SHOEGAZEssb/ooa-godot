@@ -127,6 +127,16 @@ internal sealed partial class NativeRomAssets
         Range("enemyCode06@subid2@stateB@var03_01@table_6a54", 8);
         Range("partCode43@table_7245", 6);
         Table("objects/gleeok", rows.ToString());
+        rows.Clear().Append("# label\tvalues\n");
+        Range("generalOnox_subid2@table_5c1f", 8);
+        Range("generalOnox_func_5c63@table_5c71", 4);
+        Range("partCode47@table_775f", 16);
+        Range("partCode48@table_7847", 10);
+        Range("partCode48@table_78bb", 6);
+        Range("paletteData48c8", 8);
+        Range("paletteData48d0", 8);
+        Range("paletteData48e8", 64);
+        Table("objects/onox_operands", rows.ToString());
         rows.Clear().Append("# delay\tposition\n");
         byte[] floorTrap = Bytes("partCode0a@subid4@crackedTileTable", 67);
         if (floorTrap[^1] != 0) throw new System.IO.InvalidDataException("Ancient Ruins floor trap missing terminator.");

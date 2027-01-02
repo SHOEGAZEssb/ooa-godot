@@ -66,6 +66,10 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
         }
         switch (handler)
         {
+            case "D9forceRoomClearsOnDungeonEntry":
+                // The native helper clears only the three gauntlet clear flags.
+                for (int target = 0x93; target <= 0x95; target++) rooms.SaveData.SetRoomFlag(room.Group, target, 0x40, false);
+                break;
             case "D8VerticalBridgeUnlockedByOrb":
                 SpawnSolvedBridge(new(0x3c, 12, 2));
                 break;

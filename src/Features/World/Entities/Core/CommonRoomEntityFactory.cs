@@ -282,6 +282,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         ?new DungeonOrbRoomEntity(source.Group,source.Room,source.PackedPosition,
             1 << (source.SubId & PartOrbDatabase.For(AssetRoot).SubidMask),SoundId.SndSwitch,
             PartOrbDatabase.For(AssetRoot).Visual,room,owner.RuntimeState,()=>owner.FrameCounter,owner.OnSoundRequested, nativeSubId: source.SubId)
+        :source.Id==PartId.SmallFairy
+        ?new SmallFairyRoomEntity(owner,owner.FireParts,new((source.PackedPosition&15)*16+8,(source.PackedPosition>>4)*16+8))
         :source.Id==PartId.WallArrowShooter
         ?new WallArrowShooterRoomEntity(AssetRoot,source,owner.TryCreateWallArrow)
         :source.Id==PartId.MovingOrb
