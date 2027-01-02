@@ -50,7 +50,9 @@ public sealed partial class ValidationRoot
                             _=>throw new InvalidOperationException($"Missing source owner for ${id:x2}.")
                         };
                         // The native parameter spawner for the rolling spike does not track the moving segments' own xy until their initialization.
-                        bool compareXY=e.Entity.Node is not RollingSpikeCharacter;
+                        // The freshly allocated Wallmaster child has not copied Link XY yet.
+                        // Its native slot may still contain the retired occupant's coordinates.
+                        bool compareXY=e.Entity.Node is not RollingSpikeCharacter and not WallmasterCharacter { State: WallmasterState.Uninitialized };
                         FailIf(state!=native[at+4] || counter>=0&&counter!=native[at+6] || angle>=0&&angle!=native[at+9] ||
                             compareXY&&e.Entity.Node.Position!=xy,
                             $"D8 ${room:x2} ${id:x2} update {tick}, slot{e.Index}: state {state}/{native[at+4]}, counter {counter}/{native[at+6]}, angle {angle}/{native[at+9]}, XY {e.Entity.Node.Position}/{xy}.");
