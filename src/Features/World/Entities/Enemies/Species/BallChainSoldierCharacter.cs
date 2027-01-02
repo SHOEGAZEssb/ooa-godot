@@ -32,7 +32,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
     {
         if (definition.Id != EnemyId.BallAndChainSoldier || definition.SubId != 0)
             throw new NotSupportedException("ballAndChainSoldier.s: handler requires ENEMY $4b:$00.");
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true, deferNativeInitialization: true);
         Record = definition;
         _data = BallChainData.For(definition.AssetRoot);
         _initialHealth = definition.Health;
@@ -55,7 +55,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
                 _propertiesLoaded = true;
                 _collisionEnabled = true;
                 RestartAnimation(0);
-                _random.Next();
+                ConsumeNativeStandardInit(_random);
             }
             bool justHit = _hitPending;
             _hitPending = false;
