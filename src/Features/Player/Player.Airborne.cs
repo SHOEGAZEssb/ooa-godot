@@ -252,7 +252,7 @@ public partial class Player
 			else
 			{
 				if (TryRequestRingTransformation()) return;
-				_walking = AdvanceTopDownInputMovement(input, movementAllowed);
+				_walking = AdvanceTopDownInputMovement(input, movementAllowed, adjacentWalls: NativeAdjacentWalls);
 				AdvanceGroundWalkAnimation(input);
 			}
 		}
