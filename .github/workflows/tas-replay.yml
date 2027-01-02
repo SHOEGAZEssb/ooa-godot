@@ -41,7 +41,7 @@ jobs:
       matrix:
         include:
           - game: seasons
-            updates: 214000
+            updates: 213130
     env:
       GAME: ${{ matrix.game }}
       UPDATES: ${{ matrix.updates }}
