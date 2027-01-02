@@ -87,7 +87,7 @@ internal sealed class SeasonsWitchesCutscene(SeasonsGameplaySession session,
 
     public override void RunNativeHandler(string handler)
     {
-        const string signal = "XorSignal~";
+        const string signal = "XorSignal ";
         if (handler.StartsWith(signal, StringComparison.Ordinal))
         {
             int bit = Convert.ToInt32(handler[signal.Length..], 16);
