@@ -141,6 +141,7 @@ internal static partial class NativeIndexCompiler
             Register(0x48, "sword-enemy", 0x00, 0x01);
             Register(0x49, "sword-enemy", 0x00, 0x01);
             Register(0x37, "butterfly");
+            Register(0x39, "fire-keese", 0x00, 0x01);
             Register(0x51, "-");
             Register(0x51, "beetle", 0x01, 0x02, 0x03);
             Register(0x53, "dragonfly", 0x00, 0x02);
@@ -149,7 +150,7 @@ internal static partial class NativeIndexCompiler
             Register(0x71, "facade");
             Register(0x72, "omuai");
             Register(0x73, "agunima");
-            Register(0x12, "gibdo");
+            Register(0x12, "gibdo", 0x00, 0x01);
             Register(0x15, "bubble");
             Register(0x1c, "iron-mask", 0x00, 0x01);
             Register(0x21, "arrow-darknut", 0x00, 0x01);
@@ -160,6 +161,7 @@ internal static partial class NativeIndexCompiler
             Register(0x75, "vire");
             Register(0x06, "gleeok");
             Register(0x76, "poe-sister", 0x00, 0x01);
+            Register(0x77, "frypolar", 0x00, 0x01);
             Register(0x7e, "poe-sister", 0x00, 0x01);
             Register(0x7c, "digdogger");
             Register(0x7d, "manhandla");

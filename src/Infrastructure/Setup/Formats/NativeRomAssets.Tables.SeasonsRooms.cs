@@ -86,6 +86,17 @@ internal sealed partial class NativeRomAssets
         Range("enemyCode7d@subid2@table_79d9", 4);
         Range("table_7afe", 30);
         Table("objects/manhandla", rows.ToString());
+        rows.Clear().Append("# label\tvalues\n");
+        Range("enemyCode77@state8@table_6169", 32);
+        Range("table_62c8", 4);
+        Range("table_6300", 4);
+        Range("table_633e", 16);
+        Range("table_6e10", 3);
+        Table("objects/frypolar", rows.ToString());
+        rows.Clear().Append("# label\tvalues\n");
+        Range("enemyCode7f@table_7c04", 12);
+        Range("table_7edf", 4);
+        Table("objects/medusa_head", rows.ToString());
         rows.Clear().Append("# index\ty\tx\n");
         byte[] likeLikeSpawns=Bytes("likelike_setChildSpawnPosition@spawnPositions",8);
         for(int index=0;index<4;index++)

@@ -38,6 +38,11 @@ internal sealed partial class NativeRomAssets
         Fire("UnlitDamage", "enemyCode39", 0x2a);
         Fire("AngleMask", "fireKeese_subid0_stateB", 0x1e);
         Fire("DiveZ", "fireKeese_subid0_zOffsets", 0x00, 6);
+        if (!_ages)
+        {
+            Fire("GroundFlightSpeeds", "fireKeese_subid1_speeds", 0, 8);
+            Fire("GroundFlightFrequencies", "fireKeese_subid1_animFrequencies", 0, 8);
+        }
         Table("metadata/fire_keese", rows.ToString());
 
         void Field(string key, int index, string source, string symbol, int offset, int count = 1)

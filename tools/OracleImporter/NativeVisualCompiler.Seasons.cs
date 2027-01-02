@@ -190,6 +190,8 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x3e), 10);
             AnimationSet(Interaction(0x3f), 7);
             AnimationSet(Interaction(0x40), 13);
+            AnimationSet(Interaction(0x41), 5);
+            AnimationSet(Interaction(0xa4), 13);
             AnimationSet(Interaction(0x42), 13);
             AnimationSet(Interaction(0x44), 9);
             AnimationSet(Interaction(0x45), 5);
@@ -204,6 +206,8 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x57), 6);
             AnimationSet(Interaction(0x58), 8);
             AnimationSet(Interaction(0x5d), 1);
+            AnimationSet(Interaction(0x68), 1);
+            AnimationSet(Interaction(0x69), 3);
             AnimationSet(Interaction(0x6a), 10, 7, 8, 9);
             AnimationSet(Interaction(0x6b), 3);
             AnimationSet(Interaction(0x6c), 8);
@@ -301,6 +305,8 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x3e, 4);
             ActorSet(0x3f, 1);
             ActorSet(0x40, 1);
+            ActorSet(0x41, 1);
+            ActorSet(0xa4, 1);
             ActorSet(0x42, "spr_subrosian_2", 1);
             ActorSet(0x44, 10);
             ActorSet(0x45, 1);
@@ -317,6 +323,8 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x57, 1);
             ActorSet(0x58, 1);
             ActorSet(0x5d, [0x06, 0x07, 0x08]);
+            ActorSet(0x68, 1);
+            ActorSet(0x69, [0x01, 0x02, 0x03]);
             ActorSet(0x6a, "spr_subrosian_2", 3);
             ActorSet(0x6a, [0x03]);
             ActorSet(0x6b, 2);
@@ -402,13 +410,15 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x1a, 1, 0x00);
             EnemySet(0x1b, 1, 0x00, 0x01, 0x03);
             EnemySet(0x1d, 1, 0x00);
-            EnemySet(0x12, 1, 0x00);
+            EnemySet(0x12, 1, 0x00, 0x01);
             EnemySet(0x15, 1, 0x00);
             EnemySet(0x1c, 6, 0x00, 0x01);
             EnemySet(0x21, 4, 0x00, 0x01);
             EnemySet(0x3c, 6, 0x00);
             EnemySet(0x74, [0x00], "spr_syger_1,spr_syger_2,spr_syger_3", Sequence(6));
             EnemySet(0x75, 3, 0x00, 0x01);
+            EnemySet(0x77, [0x00, 0x01], "spr_frypolar_1,spr_frypolar_2", [0]);
+            EnemySet(0x7f, [0x00, 0x01, 0x02, 0x03, 0x04], "spr_medusahead_1,spr_medusahead_2,spr_medusahead_3", Sequence(5));
             EnemySet(0x06, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09], "spr_gleeok_1,spr_gleeok_2", Sequence(5));
             EnemySet(0x76, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
             EnemySet(0x7e, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
@@ -421,6 +431,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x24, 2, 0x00, 0x01, 0x02, 0x03);
             EnemySet(0x33, 2, 0x00);
             EnemySet(0x37, 1, 0x00);
+            EnemySet(0x39, 4, 0x00, 0x01);
             EnemySet(0x38, 1, 0x00);
             EnemySet(0x4a, 4, 0x00, 0x01);
             EnemySet(0x0d, 8, 0x00, 0x01);
@@ -491,6 +502,10 @@ internal static partial class NativeIndexCompiler
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0x64), [null, "data/seasons/interactionAnimations.s:interaction64Animations"], [0]);
 
+            Table("objects/dungeon_slingshot_eye_statue_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x0d), [null, "data/seasons/partAnimations.s:part0dAnimations"], [0]);
+
             Table("objects/dungeon_trampoline_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0x7c), [null, "data/seasons/interactionAnimations.s:interaction7cAnimations"], [new Pose(0, Format.IgnoreLoop)]);
@@ -533,6 +548,31 @@ internal static partial class NativeIndexCompiler
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation);
             EnemySet(0x31, [0x00, 0x01, 0x02, 0x03], null, [0], [1]);
+
+            Table("objects/dungeon_frypolar_fire_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x3d), [null, "data/seasons/partAnimations.s:part3dAnimations"], [0, 1, 2]);
+
+            Table("objects/dungeon_frypolar_ice_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x3e), [null, "data/seasons/partAnimations.s:part3eAnimations"], [0, 1, 2, 3]);
+
+            Table("objects/dungeon_medusa_beam_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x44), [null, "data/seasons/partAnimations.s:part44Animations"], [0, 1]);
+
+            Table("objects/dungeon_medusa_stone_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x45), [null, "data/seasons/partAnimations.s:part45Animations"], [0, 1, 2, 3, 4]);
+
+            Table("objects/dungeon_medusa_projectile_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Part(0x46), [null, "data/seasons/partAnimations.s:part46Animations"], [0]);
+
+            Table("effects/keese_fire", "sprite\ttile-base\tpalette\tframes\tradius\tdamage-quarters\tlink-invincibility\tlink-knockback\tshield-invincibility\tshield-knockback\tshield-sound\tanimation\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.EffectValue, F.EffectValue, F.Damage, F.EffectValue,
+                F.EffectValue, F.EffectValue, F.EffectValue, F.EffectValue, F.Animation, F.Source);
+            Row(Part(0x20), [null, "object_code/common/parts/fire.s:partCode20;collisionEffects.s:LINKDMG_00+LINKDMG_28+ENEMYDMG_34"], [new Pose(0, Format.Full)]);
 
             Table("effects/spiked_ball", "animation-index\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tanimation\tsource",
                 F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage, F.Animation, F.Source);

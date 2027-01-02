@@ -189,6 +189,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         PoeSwordPartSpawn sword => new PoeSwordPartRoomEntity(sword.Parent, owner),
         PoeFlameSpawn flame => new PoeFlameRoomEntity(flame, owner),
         GleeokFlameSpawn flame => new GleeokFlameRoomEntity(flame, owner, room),
+        FrypolarFireSpawn fire => new FrypolarFirePart(fire, owner, room),
+        FrypolarIceSpawn ice => new FrypolarIcePart(ice, owner, room, BossBracelet),
         PoeDarkRoomSpawn dark => CreatePoeDarkPart(dark, room),
         AgunimaProjectileSpawn shot => new AgunimaProjectileRoomEntity(shot, DancingDragon.Projectile, owner, room),
         DodongoFireballSpawn fire => new DodongoFireballRoomEntity(fire, Dodongo, owner),
@@ -713,6 +715,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
             {Id:0x6c,SubId:0 or 1}=>new SeasonsRosaChaseRoomEntity(session,TalkNpcs,source,room),
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
+            { Id: 0x68, SubId: 0 } => new SeasonsGrabbableIce(session, TalkNpcs, source, room, BossBracelet),
+            { Id: 0x69, SubId: 0 } => new SeasonsFreezingLavaEvent(session, TalkNpcs, source, room),
             { Id: 0x66, SubId: 0 or 1 } => new SeasonsArmosButtonPuzzle(session, source, room),
             { Id: SeasonsInteractionId.Miscellaneous1, SubId: 0x23 or 0x24 } =>
                 new SeasonsDungeonOrderedTrigger(session, source, room),
@@ -803,6 +807,17 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
+        if (source.Id == 0x0d)
+        {
+            var collisions = ObjectCollisionDatabase.For(AssetRoot);
+            var radii = collisions.PartRadii(source.Id);
+            var eye = new SeedShooterEyeStatueRecord(source.Order, (byte)source.SubId, (byte)source.PackedPosition,
+                0x2d, 0x72, 0x82, (byte)radii.RadiusY, (byte)radii.RadiusX, source.Source);
+            return new SeedShooterEyeStatueRoomEntity(eye,
+                collision => collisions.PartEnabled(source.Id, collision) && collisions.Effect(0x82, collision) == CollisionEffect.Effect20 ? 0 : null,
+                DungeonInteractionVisual.LoadStandalone(AssetRoot, "slingshot_eye_statue"), owner.SetTrigger, consumesSeed:true);
+        }
+
         if (source.Id == CannonArrowShooterRoomEntity.PartId)
             return new CannonArrowShooterRoomEntity(owner, room, source);
         if (source.Id is PartId.FallingFire or DungeonFire.DragonHead)
@@ -925,6 +940,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             EnemyHandlerKind.Syger => SygerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Digdogger => DigdoggerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Gleeok => GleeokCharacter.Spawner(position,owner,room,handler.CombatSource(source,killableIndex)),
+            EnemyHandlerKind.Frypolar => new FrypolarRoomEntity(new FrypolarCharacter(owner, room, position, source.SubId), handler.CombatSource(source, killableIndex), owner),
             EnemyHandlerKind.PoeSister => CreatePoeSister(handler.CombatSource(source,killableIndex),room,position),
             EnemyHandlerKind.Manhandla => ManhandlaCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Gohma => GohmaCharacter.Spawner(position, owner, room, DancingDragon,

@@ -595,6 +595,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsTalkNpcNativeUpdates, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronBoyRepeatingHopRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNpcInitializationTailsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPirateCaptainAndSmithyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcBindings, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsIngoRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsWindmillRom, requiresRom: true, usesAgesFixture: false);
@@ -653,6 +654,11 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsExplorersCryptGleeokRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsExplorersCryptArmosRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsExplorersCryptBoss, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldPuzzlesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldEyeStatuesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldFrozenLavaRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldFrypolarRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldFireKeeseRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothReturn, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveIronMaskRom, requiresRom: true, usesAgesFixture: false);

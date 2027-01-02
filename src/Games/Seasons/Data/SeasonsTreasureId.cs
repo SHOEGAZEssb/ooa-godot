@@ -6,6 +6,7 @@ public static class SeasonsTreasureId
     public const int FloodgateKey = 0x43;
     public const int StarOre = 0x45;
     public const int Ribbon = 0x46;
+    public const int PiratesBell = 0x4a;
     // constants/common/treasure.s, ROM_SEASONS: TREASURE_TREASURE_MAP
     public const int TreasureMap = 0x4b;
     // constants/common/treasure.s, ROM_SEASONS: TREASURE_ROUND_JEWEL

@@ -6,9 +6,9 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
     internal override bool InitializationPending => State == 0;
 
     private bool _terrainEffectsEnabled;
-    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled ? ZFixed >> 8 : null;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled && Record.SubId == 0 ? ZFixed >> 8 : null;
     internal int NativeVisibleFlags => !_terrainEffectsEnabled ? 0 :
-        (Visible ? 0x80 : 0) | 0x40 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+        (Visible ? 0x80 : 0) | (Record.SubId == 0 ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal override void ClearNativeScrollVisibility()
     {
         _terrainEffectsEnabled = false;
@@ -52,8 +52,8 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position, OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
-        if (record.SubId != 0 || room.Layout.Length != _behavior.LayoutSize)
-            throw new InvalidOperationException($"ENEMY_FIRE_KEESE ${record.Id:x2}:${record.SubId:x2} requires the source subid00 and 176-byte room layout.");
+        if (record.SubId is < 0 or > 1 || room.Layout.Length != _behavior.LayoutSize)
+            throw new InvalidOperationException($"ENEMY_FIRE_KEESE ${record.Id:x2}:${record.SubId:x2} requires the source subid00/01 and 176-byte room layout.");
         Record = record;
         _linkHitPending = false;
         _room = room;
@@ -91,12 +91,19 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
             return false;
         }
         if (State >= 11 && CheckNewTorch()) return false;
+        if (State >= 11 && Record.SubId == 1) return UpdateGroundFlight(frameCounter);
         switch (State)
         {
             case 0:
                 ConsumeNativeStandardInit(_random);
                 _terrainEffectsEnabled = true;
                 Visible = true;
+                if (Record.SubId == 1)
+                {
+                    State = 11; Counter = _behavior.OrbitFrames;
+                    ZIndex = ObjectDrawPriority.FromVisible(0x82);
+                    return false;
+                }
                 var roll = _random.Next();
                 Angle = roll.High & _behavior.AngleMask;
                 _rotation = (roll.Low & 1) == 0 ? -1 : 1;
@@ -130,7 +137,8 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
                 if (--Counter == 0)
                 {
                     Angle = (Angle + 16) & _behavior.AngleMask;
-                    State = 13;
+                    State = Record.SubId == 1 ? 12 : 13;
+                    if (Record.SubId == 1) Counter = 120;
                     RestartAnimation(1);
                 }
                 else if (Counter == _behavior.RelightMidpoint)
@@ -183,6 +191,44 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
         return false;
     }
 
+    private bool UpdateGroundFlight(int frameCounter)
+    {
+        switch (State)
+        {
+            case 11:
+                if (--Counter != 0) return false;
+                State = 12;
+                Speed = _behavior.SeekSpeed;
+                var roll = _random.Next();
+                Angle = roll.High & _behavior.AngleMask;
+                Counter = 0xc0 + (roll.Low & 0x3f);
+                RestartAnimation(Lit ? 1 : 3);
+                AdvanceAnimation();
+                return Lit;
+            case 12:
+                BounceAndMove();
+                AdvanceAnimation();
+                if ((frameCounter & 1) != 0) return false;
+                if (--Counter == 0) { State = 13; return false; }
+                var direction = _random.Next();
+                if ((direction.High & 0x0f) == 0) Angle = direction.Low & _behavior.AngleMask;
+                return false;
+            case 13:
+                if (Counter < 0x68) BounceAndMove();
+                int index = Counter >> 4;
+                if ((Counter & 0x0f) == 0) Speed = _behavior.GroundFlightSpeeds[index];
+                if ((frameCounter & _behavior.GroundFlightFrequencies[index]) == 0) AdvanceAnimation();
+                if (++Counter == 0x7f)
+                {
+                    State = 11;
+                    RestartAnimation(Lit ? 0 : 2);
+                    Counter = 0x20 + (_random.Next().Value & 0x7f);
+                }
+                return false;
+            default: throw new InvalidOperationException($"Unexpected ground Fire Keese state {State}.");
+        }
+    }
+
     private void Move(int speed, int angle)
     {
         var velocity = MovementVelocity(speed, angle);
@@ -213,7 +259,7 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
             distance = candidate;
             closest = tile;
         }
-        if (closest < 0) { State = 13; return; }
+        if (closest < 0) { State = Record.SubId == 1 ? 12 : 13; if (Record.SubId == 1) Counter = 120; return; }
         TorchPosition = new Vector2((closest & 15) * 16 + 8, (closest >> 4) * 16 + 8);
         State = 9;
         Speed = _behavior.SeekSpeed;

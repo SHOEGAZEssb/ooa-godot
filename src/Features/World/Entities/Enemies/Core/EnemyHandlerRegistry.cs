@@ -181,6 +181,7 @@ internal sealed class EnemyHandlerRegistry
         "syger" => EnemyHandlerKind.Syger,
         "vire" => EnemyHandlerKind.Vire,
         "gleeok" => EnemyHandlerKind.Gleeok,
+        "frypolar" => EnemyHandlerKind.Frypolar,
         "poe-sister" => EnemyHandlerKind.PoeSister,
         "digdogger" => EnemyHandlerKind.Digdogger,
         "manhandla" => EnemyHandlerKind.Manhandla,
@@ -306,7 +307,7 @@ internal sealed record EnemyHandlerDescriptor(
         // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
         Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula or
             EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap or
-            EnemyHandlerKind.Syger or EnemyHandlerKind.Vire or EnemyHandlerKind.PoeSister or EnemyHandlerKind.Gleeok or EnemyHandlerKind.Digdogger or EnemyHandlerKind.Manhandla or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
+            EnemyHandlerKind.Syger or EnemyHandlerKind.Vire or EnemyHandlerKind.PoeSister or EnemyHandlerKind.Gleeok or EnemyHandlerKind.Frypolar or EnemyHandlerKind.Digdogger or EnemyHandlerKind.Manhandla or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
         (Handler != EnemyHandlerKind.LikeLike || SubId == 0) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or
@@ -396,6 +397,7 @@ internal enum EnemyHandlerKind
     Syger,
     Vire,
     Gleeok,
+    Frypolar,
     PoeSister,
     Digdogger,
     Manhandla,

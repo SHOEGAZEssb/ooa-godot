@@ -2189,7 +2189,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         EnemyClearChestSpawn chest => _common.CreateEnemyClearChest(new(chest.Group,chest.Room,0,
             InteractionId.DungeonStuff,2,chest.PackedPosition,0,TriggerPredicate.None,true)),
         EnemySmallKeyRewardSpawn key => CreateEnemySmallKeyReward(key.Request),
-        KeeseFireSpawn fire => CreateKeeseFire(fire),
         LibraryPodiumSpawn podium => podium.Owner.CreatePodium(podium.SubId),
         BariChildSpawn bari => EnemyFactory.CreateBariChild(bari, room),
         CuccoAttackerSpawn attacker => CreateCuccoAttacker(attacker),
@@ -3404,13 +3403,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
         attacker.Initialize(enemies.ImportedEnemy(EnemyId.Cucco), _random, spawn.HitCount, owner.ToScreen);
         return new CuccoAttackerRoomEntity(attacker);
-    }
-
-    private IRoomEntity CreateKeeseFire(KeeseFireSpawn spawn)
-    {
-        var fire = new KeeseFirePart { Name = "KeeseFire", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-        fire.Initialize(AgesGameContent.AssetRoot, spawn.Position, spawn.ZHigh, owner.OnSoundRequested);
-        return new KeeseFireRoomEntity(fire);
     }
 
     private IRoomEntity CreatePickaxeDirtChip(PickaxeDirtChipSpawn spawn)

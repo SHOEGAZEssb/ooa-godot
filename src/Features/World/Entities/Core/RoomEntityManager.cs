@@ -3339,7 +3339,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// creates nothing. Check at commit too: post-object collisions can
 		// queue several burn requests while only one physical slot is free.
 		var entity = spawn is DungeonSwitchSpawn or OctorokRockSpawn or MoblinBoomerangSpawn or PartSlotSpawn or BurningEnemySpawn or
-			EnemyArrowSpawn or StalfosBoneSpawn or CuccoAttackerSpawn or MoonlitGrottoOrbSpawn or
+			EnemyArrowSpawn or StalfosBoneSpawn or CuccoAttackerSpawn or KeeseFireSpawn or MoonlitGrottoOrbSpawn or
 			SubterrorDirtSpawn or LightableTorchSpawn or ShootingGalleryBallSpawn or ItemDropSpawn or MapleDroppedItemSpawn or
 			HeadThwompProjectileSpawn or HeadThwompBoulderSpawn or BossShadowSpawn or BossDeathExplosionSpawn or PumpkinHeadProjectileSpawn
 			? TryCreatePartEntity(spawn)

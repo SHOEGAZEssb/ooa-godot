@@ -177,6 +177,27 @@ use dungeonScripts:explorersCryptScript_4FiresRoom_2
 use dungeonScripts:explorersCrypt_poeBeaten as=explorersCryptScript_4FiresRoom_2
 use scripts2:explorersCrypt_firesGoingOut_2 as=explorersCryptScript_4FiresRoom_2
 
+use dungeonScripts:swordAndShieldMazeScript_verticalBridgeUnlockedByOrb
+use dungeonScripts:swordAndShieldMazeScript_verticalBridgeInLava
+use dungeonScripts:swordAndShieldMazeScript_armosBlockingStairs
+  at 1 actor=DungeonScript
+  at 3 handler=@literal group=Count2
+use commonScripts:stubScript as=swordAndShieldMazeScript_armosBlockingStairs
+use dungeonScripts:swordAndShieldMazeScript_7torchesAfterMiniboss
+use dungeonScripts:puzzelSolvedSpawnUpStaircase as=swordAndShieldMazeScript_7torchesAfterMiniboss
+  at 3 handler=WriteUpstairs
+use dungeonScripts:swordAndShieldMazeScript_spawnFireKeeseAtLavaHoles
+use dungeonScripts:swordAndShieldMazeScript_pushableIceBlocks
+  at 3 handler=@literal group=Count2
+  at 8 handler=WriteDownstairs
+use dungeonScripts:swordAndShieldMazeScript_horizontalBridgeByMoldorms
+use dungeonScripts:swordAndShieldMazeScript_tripleEyesByMiniboss
+use dungeonScripts:puzzelSolvedSpawnUpStaircase as=swordAndShieldMazeScript_tripleEyesByMiniboss
+  at 3 handler=WriteUpstairs
+use dungeonScripts:swordAndShieldMazeScript_tripleEyesNearStart
+use dungeonScripts:spawnChestAfterPuff as=swordAndShieldMazeScript_tripleEyesNearStart
+  at 3 handler=WriteChest
+
 table cutscenes/witches_cutscene
 on asm15 handler=@helper
 on setcoords actor=Cutscene
@@ -627,6 +648,17 @@ use scripts:script743c as=script7421
 use scripts:script7443 node=5001
 use scripts:script7456 node=5009
 use scripts:script7469 node=5017
+use scripts:piratianCaptainScript_inHouse
+  at 10 group=Count3
+use scripts:script5d5f as=piratianCaptainScript_inHouse
+use scripts:script5d6f as=piratianCaptainScript_inHouse
+use scripts:script5d7f as=piratianCaptainScript_inHouse
+use scripts2:linkedPirateCaptainScript_sayingByeToAmbi as=piratianCaptainScript_inHouse
+use scripts:subrosianSmithyScript
+  at 2 group=Count4
+use scripts:smithyScript_introText as=subrosianSmithyScript
+use scripts:smithyScript_smithItem as=subrosianSmithyScript
+use scripts:smithyScript_smithingDone as=subrosianSmithyScript
 use scripts:shipPiratianScript_insideDockedShip1 node=5587
 use scripts:shipPiratianScript_insideDockedShip2 node=5588
 use scripts:shipPiratianScript_insideDockedShip3 node=5589

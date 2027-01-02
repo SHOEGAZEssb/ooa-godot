@@ -11,10 +11,11 @@ internal sealed class SeedShooterEyeStatueState
     internal bool Initialized { get; private set; }
     internal byte Counter { get; private set; }
     internal bool Visible { get; private set; }
+    private bool Latched => (_subid & 0x80) != 0 && Visible;
 
     internal SeedShooterEyeStatueState(byte subid, byte activeCounter, Action<int,bool> setTrigger)
     {
-        if (subid > 7 || activeCounter == 0)
+        if ((subid & 0x78) != 0 || activeCounter == 0)
             throw new ArgumentOutOfRangeException(nameof(subid),"PART $46 requires a native trigger index and nonzero activation counter.");
         _subid = subid;
         _activeCounter = activeCounter;
@@ -31,6 +32,7 @@ internal sealed class SeedShooterEyeStatueState
             _setTrigger(_subid & 7,true);
             Visible = true;
         }
+        if (Latched) { Initialized = true; return; }
         if (!Initialized)
         {
             Initialized = true;
@@ -38,7 +40,7 @@ internal sealed class SeedShooterEyeStatueState
         }
         if (Counter != 0) Counter--;
         if (Counter != 0) return;
-        _setTrigger(_subid,false);
+        if ((_subid & 0x80) == 0) _setTrigger(_subid,false);
         Visible = false;
     }
 }

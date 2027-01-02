@@ -125,3 +125,6 @@ variants 99 oldManWithRupees.s:table_587b 00 0 8
 states 6c subrosiansHiding.s:table_6931 01 0 6
 states 6d subrosiansHiding.s:strangeBrothersSubId2@table_6a96 01 0 7
 states 6d subrosiansHiding.s:strangeBrothersSubId2@table_6aa4 02 0 7
+
+direct 41 piratian.s:interactionCode41 00 0 piratianCaptainScript_inHouse
+direct a4 subrosianSmithy.s:interactionCodea4 00 0 subrosianSmithyScript
