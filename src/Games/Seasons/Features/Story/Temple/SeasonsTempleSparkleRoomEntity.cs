@@ -9,7 +9,14 @@ internal sealed class SeasonsTempleSparkleRoomEntity : NativeNpcRoomEntity
         NativeObjectInstruction source, OracleRoomData room)
         : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(0x84, index), _ => string.Empty)
-    { _session = session; Npc.SetScriptVisible(false); Npc.SetBlocksLink(false); }
+    {
+        _session = session;
+        Npc.SetScriptVisible(false); Npc.SetBlocksLink(false);
+        // sparkle.s loads its header on every state-zero visit, including
+        // births later in the same interaction pass as its source actor.
+        InitializationGraphics = () => InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id,source.SubId);
+        InitializationGraphicsOnlyOnRoomArrival = false;
+    }
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         WriteByte(0x40, ReadByte(0x40) | 0x80);
