@@ -33,9 +33,12 @@ internal sealed class SeasonsLostWoodsTransitions
         int native=OracleObjectMath.StrictCardinalDirectionIndex(direction);
         int season=state.ReadField("wRoomStateModifier");
         int first=Next(firstCount,0,native,season);
-        if(first==4)return(NorthExit,0,secondCount);
+        // The last-step CP $04 leaves carry set on a wrong direction.
+        // screenTransitionLostWoods returns early, retaining the current room
+        // and skipping the second sequence entirely if the north check failed.
+        if(firstCount==3)return(first==4?NorthExit:Woods,0,secondCount);
         int second=Next(secondCount,1,native,season);
-        if(second==4)return(SwordUpgrade,first,0);
+        if(secondCount==3)return(second==4?SwordUpgrade:Woods,first,0);
         if(native==1&&first!=3)return(null,0,0);
         return(Woods,first,second);
     }
