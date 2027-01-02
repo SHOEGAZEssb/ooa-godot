@@ -84,7 +84,6 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
             _state = ArmosState.Activating;
             return;
         }
-        if (!InitializationPending && Health == 0) { Finish(); return; }
         if (_stunCounter != 0 && Health > 0)
         {
             int z = 0, speedZ = 0;
@@ -196,6 +195,7 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
         // ENEMYDMG_3c sets damage, invincibility, and stun, but neither
         // JUST_HIT nor knockback. Native standard update handles the stun.
         Health = Math.Max(0, Health - Math.Max(0, damage));
+        if (Health == 0) KillFromParent(); // next native dispatch creates the ordinary death puff.
         InvincibilityCounter = profile.InvincibilityCounter;
         ApplyBoomerangStun(profile.StunCounter);
         return true;

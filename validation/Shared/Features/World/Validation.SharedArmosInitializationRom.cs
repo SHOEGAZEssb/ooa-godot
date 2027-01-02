@@ -219,8 +219,26 @@ public sealed partial class ValidationRoot
                 }
                 // Isolate the source enemyDie boundary after real activation.
                 // The native child's health is exhausted on the next visit.
-                actor.Health = 0; actor.KillFromParent();
-                native[child + 0x29] = 0;
+                if (game == OracleGame.Seasons && !blue)
+                {
+                    var finishingBoomerang = new BoomerangItem(memory, room, actor.Position, ObjectAngle.Right,
+                        0, () => 2, world.OnSoundRequested, (_, _) => { }, subId: 1, breakTile: _ => { });
+                    try
+                    {
+                        finishingBoomerang.UpdateFrame(link.Position, link.Position, 0);
+                        native.CheckDeclaredItemCollision(finishingBoomerang.CollisionType, finishingBoomerang.Damage,
+                            finishingBoomerang.Position, 0, (byte)(finishingBoomerang.CollisionBounds.Size.X / 2), ItemId.Boomerang);
+                        var response=((IBoomerangCollisionRoomEntity)world.EnemySlots.Resolve(1)!).ApplyBoomerangCollision(finishingBoomerang,[]);
+                        FailIf(!response.Contact||actor.Health!=0||native[child+0x29]!=0||actor.IsDead,
+                            "The lethal L2 Boomerang must defer native enemyDie until the next enemy dispatch.");
+                    }
+                    finally {finishingBoomerang.Free();}
+                }
+                else
+                {
+                    actor.Health = 0; actor.KillFromParent();
+                    native[child + 0x29] = 0;
+                }
                 Step();
                 if (blue)
                     FailIf(native[0xcfd0] != 0x44 || memory.ReadWramByte(0xcfd0) != native[0xcfd0],
