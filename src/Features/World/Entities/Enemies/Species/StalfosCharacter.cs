@@ -49,10 +49,10 @@ public partial class StalfosCharacter : SwitchHookEnemyCharacter, ITerrainShadow
         Action<int>? sound = null, int zHigh = 0)
     {
         AssetRoot = record.AssetRoot;
-        if (record.SubId is not (0 or 2 or 3))
+        if (record.SubId is < 0 or > 3)
             throw new ArgumentOutOfRangeException(
                 nameof(record), record.SubId,
-                "ENEMY_STALFOS supports imported subids $00, $02 and $03.");
+                "ENEMY_STALFOS supports imported subids $00 through $03.");
 
         Record = record;
         _random = random;

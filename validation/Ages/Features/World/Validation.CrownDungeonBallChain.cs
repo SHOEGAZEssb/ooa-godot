@@ -193,6 +193,7 @@ public partial class ValidationRoot
         soldier.Initialize(new EnemyDatabase(AgesGameContent.AssetRoot).ImportedEnemy(EnemyId.BallAndChainSoldier), Room060MovementFixture(), new(64,64), random);
         var movementMemory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
         soldier.BindMovementMemory(movementMemory);
+        FailIf(soldier.Health != 0, "The original ball-and-chain slot has zero HP before its first property-loading visit.");
         var visual = AnimatedPartDatabase.SpikedBall(AgesGameContent.AssetRoot);
         SpikedBallPart[] parts = [];
         Vector2 link = new(64,100);

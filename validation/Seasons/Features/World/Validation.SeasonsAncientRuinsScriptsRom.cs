@@ -60,23 +60,31 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
-    private void ValidateSeasonsAncientRuinsMovingPlatformsRom()
+    private void ValidateSeasonsAncientRuinsMovingPlatformsRom() =>
+        ValidateSeasonsMovingPlatformsRom(6, 4, [(0xad, 7), (0xb4, 2)]);
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsExplorersCryptMovingPlatformsRom() =>
+        ValidateSeasonsMovingPlatformsRom(7, 5, [(0x39, 1), (0x3c, 1), (0x40, 1), (0x44, 1), (0x47, 1), (0x57, 1)]);
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsMovingPlatformsRom(int dungeon, int group, (int Room, int Count)[] cases)
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
         {
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
-            foreach (int room in new[] { 0xad, 0xb4 })
+            foreach (var (room, count) in cases)
             {
-                s.DebugTravel(4, room);
+                s.DebugTravel(group, room);
                 s.Memory.SetField("wDisabledObjects", 4);
                 s.Link.WarpTo(new(24, 24));
                 var slots = s.Entities.InteractionSlots.OccupiedSlots()
                     .Where(x => x.Entity.PresentationNode is MovingPlatformRoomEntity).ToArray();
-                FailIf(slots.Length != (room == 0xad ? 7 : 2), $"D6 ${room:x2}: platform placement count.");
+                FailIf(slots.Length != count, $"D{dungeon} ${room:x2}: platform placement count.");
                 var native = new BraceletRom(s.Room, s.Link.Position, 0, s.Inventory.ActiveRing, game: OracleGame.Seasons);
                 native.LoadSave(s.Save);
-                native.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), 6);
+                native.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), (byte)dungeon);
                 foreach (var slot in slots)
                 {
                     var actor = (MovingPlatformRoomEntity)slot.Entity.PresentationNode!;
@@ -101,7 +109,7 @@ public sealed partial class ValidationRoot
                         FailIf(actor.PrecisePosition != position || actor.Counter != native[at + 6] ||
                             actor.Angle != native[at + 9] || actor.Speed != native[at + 0x10] ||
                             actor.Moving != (native[at + 5] != 0),
-                            $"D6 ${room:x2}: platform ${actor.RawSubId:x2} update {tick}, XY {actor.PrecisePosition}/{position}, counter {actor.Counter}/{native[at + 6]}.");
+                            $"D{dungeon} ${room:x2}: platform ${actor.RawSubId:x2} update {tick}, XY {actor.PrecisePosition}/{position}, counter {actor.Counter}/{native[at + 6]}.");
                     }
                 }
             }

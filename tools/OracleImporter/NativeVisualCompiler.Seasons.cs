@@ -425,7 +425,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x4a, 4, 0x00, 0x01);
             EnemySet(0x0d, 8, 0x00, 0x01);
             EnemySet(0x40, 5, 0x00, 0x01, 0x02);
-            EnemySet(0x49, 4, 0x00);
+            EnemySet(0x49, 4, 0x00, 0x01);
             EnemySet(0x48, 4, 0x00, 0x01);
             EnemySet(0x25, 2, 0x00);
             EnemySet(0x27, 8, 0x00, 0x01);
@@ -455,7 +455,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x79, [0x00], "spr_king_dodongo_1,spr_king_dodongo_2,spr_king_dodongo_3,spr_king_dodongo_4,spr_king_dodongo_5", [0, 1, new Pose(2, Format.AtLabel), new Pose(3, Format.AtLabel), 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
             EnemySet(0x54, 9, 0x00);
             EnemySet(0x5f, 1, 0x00);
-            EnemySet(0x31, 2, 0x00, 0x02, 0x03);
+            EnemySet(0x31, 2, 0x00, 0x01, 0x02, 0x03);
             EnemySet(0x70, 5, 0x00, 0x01);
             EnemySet(0x07, [0x00], "spr_kingmoblin_2,spr_kingmoblin_3,spr_kingmoblin_4,spr_kingmoblin_5", Sequence(6));
             EnemySet(0x78, [0x00, 0x01, 0x02, 0x03], "spr_aquamentus_1,spr_aquamentus_2,spr_aquamentus_3,spr_aquamentus_4,spr_aquamentus_5", Sequence(9));
@@ -528,7 +528,7 @@ internal static partial class NativeIndexCompiler
             Table("objects/stalfos", "id\tsubid\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\thealth\tspeed-raw\twalk-animation\tjump-animation",
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation);
-            EnemySet(0x31, [0x00, 0x02, 0x03], null, [0], [1]);
+            EnemySet(0x31, [0x00, 0x01, 0x02, 0x03], null, [0], [1]);
 
             Table("effects/spiked_ball", "animation-index\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tanimation\tsource",
                 F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage, F.Animation, F.Source);

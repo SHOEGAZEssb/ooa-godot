@@ -24,6 +24,8 @@ public sealed partial class ValidationRoot
             native[0xff95] = seed.Rng2;
             native.LoadNativeRoomCollisions(s.Room);
             int at = 0xd080 + slot.Index * 256;
+            FailIf(soldier.Health != native[at + 0x29],
+                $"Ball-and-chain slot health before its first native dispatch: {soldier.Health}/{native[at + 0x29]}.");
             var states = new HashSet<int>();
             for (int tick = 0; tick < 320; tick++)
             {
@@ -34,8 +36,8 @@ public sealed partial class ValidationRoot
                 native.AdvanceParts();
                 var xy = new Vector2(native.Word(at + 12), native.Word(at + 10)) / 256;
                 FailIf(soldier.State != native[at + 4] || soldier.Counter1 != native[at + 6] ||
-                    soldier.BallSignal != native[at + 0x30] || soldier.Position != xy,
-                    $"Seasons ball-and-chain update {tick}: state {soldier.State}/{native[at+4]}, counter {soldier.Counter1}/{native[at+6]}, signal {soldier.BallSignal}/{native[at+0x30]}, XY {soldier.Position}/{xy}.");
+                    soldier.BallSignal != native[at + 0x30] || soldier.Position != xy || soldier.Health != native[at + 0x29],
+                    $"Seasons ball-and-chain update {tick}: state {soldier.State}/{native[at+4]}, counter {soldier.Counter1}/{native[at+6]}, signal {soldier.BallSignal}/{native[at+0x30]}, XY {soldier.Position}/{xy}, health {soldier.Health}/{native[at+0x29]}.");
                 var parts = world.PartSlots.OccupiedSlots().Where(x => x.Entity.Node is SpikedBallPart).ToArray();
                 FailIf(parts.Length != Enumerable.Range(0, 16).Count(index => native[0xd0c0 + index * 256] != 0 &&
                     native[0xd0c1 + index * 256] == 0x2a), $"Ball and chain physical allocation differs at {tick}.");

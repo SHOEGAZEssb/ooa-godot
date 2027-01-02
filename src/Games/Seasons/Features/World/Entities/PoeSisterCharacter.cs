@@ -214,6 +214,9 @@ internal sealed partial class PoeSisterCharacter : EnemyCharacter
     private void Move(int angle)=>Position=NativeObjectMovement.ApplySpeed(_world.RuntimeState,
         OracleObjectPosition.FromPixels(Position),_speed,angle).PrecisePosition;
 
+    // func_5ea3 writes yh/xh only; existing fractional coordinates survive relocation.
+    private void SetHighPosition(Vector2 position) => Position=position+(Position-Position.Floor());
+
     private void Relocate(Vector2 target)
     {
         int index=0;
@@ -229,7 +232,7 @@ internal sealed partial class PoeSisterCharacter : EnemyCharacter
                     if(_room.GetPackedStorageMetatile(packed)!=9)continue;
                     _torch=packed;_room.WritePackedLayoutWithoutCollision(packed,8);
                     _torchTarget=OracleRoomData.MetatileCenter(packed);
-                    Position=_torchTarget+_data.Offset(First,packed&6);
+                    SetHighPosition(_torchTarget+_data.Offset(First,packed&6));
                     State=15;_angle=Toward(_torchTarget);_wiggleBase=Position;UpdateDirection();
                     return;
                 }
@@ -238,7 +241,7 @@ internal sealed partial class PoeSisterCharacter : EnemyCharacter
         do
         {
             index=_world.Random.Next().Value&6;
-            Position=target.Floor()+_data.Offset(First,index);
+            SetHighPosition(target.Floor()+_data.Offset(First,index));
         }while(Position.Y<0||Position.Y>=176||Position.X<0||Position.X>=240||Math.Abs(Position.X-target.X)>=64);
         _wiggleBase=Position;
         if(First)_angle=(index*4)^16;

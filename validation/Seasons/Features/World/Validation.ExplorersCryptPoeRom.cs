@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                         var actor=(PoeSisterCharacter)pair.Entity.Node;
                         return $"enabled {native[at]:x2}, hit {native[at+0x2a]:x2}/{actor.NativeHitPending}, knockback {native[at+0x2d]:x2}, stun {native[at+0x2e]:x2}, inv {native[at+0x2b]:x2}/{actor.InvincibilityCounter:x2}, text {native[0xcba0]:x2}/{s.Dialogue.IsOpen}, mask {native.ReadNativeByte(0xcca4):x2}, torches {native.ReadNativeByte(0xcca9):x2}, native phase {native[at+0x38]:x2}";});
                     app.Step(1,Vector2.Zero,batched:batched);
-                    native.AdvanceEnemies(world.FrameCounter);native.AdvanceParts();
+                    native.AdvanceEnemies(world.FrameCounter);native.AdvanceParts();native.AdvancePaletteThread();
                     foreach(var slot in slots)
                     {
                         int at=0xd080+slot.Index*256;

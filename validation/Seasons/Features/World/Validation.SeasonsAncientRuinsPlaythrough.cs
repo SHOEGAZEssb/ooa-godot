@@ -3,22 +3,36 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
-    private void ValidateSeasonsAncientRuinsAllRooms()
+    private void ValidateSeasonsAncientRuinsAllRooms() => ValidateSeasonsDungeonRoomAdmission(6);
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsExplorersCryptAllRooms() => ValidateSeasonsDungeonRoomAdmission(7);
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsDungeonRoomAdmission(int dungeonIndex)
     {
         var root = StartSeasonsAfterImpa(false);
         try
         {
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
-            var dungeon = s.Rooms.DungeonMaps.GetDungeon(6);
+            var dungeon = s.Rooms.DungeonMaps.GetDungeon(dungeonIndex);
             var rooms = dungeon.Cells.Select(cell => (dungeon.Group, cell.Room)).Distinct().OrderBy(cell => cell.Room).ToList();
             // include underground destinations not present in the map layout.
             for (int group = 4; group <= 7; group++)
                 for (int room = 0; room < 256; room++)
-                    if (s.Rooms.HasRoom(group, room) && s.Rooms.GetDungeonIndex(group, room) == 6 && !rooms.Contains((group, room)))
+                    if (s.Rooms.HasRoom(group, room) && s.Rooms.GetDungeonIndex(group, room) == dungeonIndex && !rooms.Contains((group, room)))
                         rooms.Add((group, room));
             s.Inventory.GiveTreasure(TreasureId.Boomerang, 2);
             s.Inventory.EquipA(TreasureId.Boomerang);
+            if (dungeonIndex >= 7)
+            {
+                s.Inventory.GiveTreasure(TreasureId.Sword, 2);
+                s.Inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+                s.Inventory.GiveTreasure(TreasureId.Slingshot, 1);
+                s.Inventory.GiveTreasure(TreasureId.EmberSeeds, 0x20);
+                s.Inventory.EquipB(TreasureId.Sword);
+            }
             var errors = new List<string>();
             foreach (var (group, room) in rooms)
             {
@@ -30,7 +44,7 @@ public sealed partial class ValidationRoot
                 }
                 catch (Exception error) { errors.Add($"${group:x1}:${room:x2}: {error.Message}"); }
             }
-            FailIf(errors.Count != 0, $"Ancient Ruins room admission: {rooms.Count - errors.Count}/{rooms.Count} passed. {string.Join("; ", errors)}");
+            FailIf(errors.Count != 0, $"Dungeon {dungeonIndex} room admission: {rooms.Count - errors.Count}/{rooms.Count} passed. {string.Join("; ", errors)}");
         }
         finally { root.Free(); }
     }

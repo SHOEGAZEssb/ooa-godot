@@ -430,7 +430,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     public IEnumerable<IRoomEntity> CreateRoomEntities(int group, OracleRoomData room, EnemyPlacementContext placement)
     {
         using var diagnostics = OracleRoomLoadDiagnostics.Begin("factory", group, room.Id);
-        _torches=new();
+        int dungeon = rooms.GetDungeonIndex(group, room.Id);
+        bool darkRoom = dungeon >= 0 && rooms.DungeonMaps.GetDungeon(dungeon).TryGetRoom(room.Id, out var cell) &&
+            (cell.Properties & 0x80) != 0;
+        _torches = darkRoom ? new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.RoomTransitionOwnsPalette) : new LightableTorchState();
         _shopDigits = null;
         if (owner.GetCompanionForReconstruction() is { } active &&
             _common.ReconstructAnimal(active, group, room.Id) is { } companion)
@@ -702,7 +705,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (BindNavigationInteraction(source, room.Group) is { } create) return create(this, source, room);
         return source switch
         {
-            { Id: SeasonsInteractionId.MagnetSpinner, SubId: 0 } => new MagnetSpinner(session, new(source.X, source.Y)),
+            { Id: SeasonsInteractionId.MagnetSpinner, SubId: 0 or >= 0x80 and <= 0x87 } => new MagnetSpinner(session, new(source.X, source.Y), source.SubId),
             { Id: SeasonsInteractionId.ReverseArmos } => new ReverseArmos(session, (byte)room.GetPackedPosition(new(source.X, source.Y))),
             { Id: SeasonsInteractionId.FourChests } => new ArmosChests(session, (position, tile) => _common.SetPuzzleTile(room, position, tile)),
             { Id: 0x1d } => new SeasonsRupeeRoomEntity(session,SeasonsRupeeRooms.Shared.Get(room,source.SubId)),
@@ -731,7 +734,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 () => owner.DoorPaletteFadeActive, DungeonEntrances.Entry(2), (id,message) => session.ShowText(id,message)),
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x1d} => new SeasonsTorchPuzzleRoomEntity(session.Rooms, room, source, () =>
             {
-                var state = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.RoomTransitionOwnsPalette);
+                var state = _torches as DarkRoomState ?? new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.RoomTransitionOwnsPalette);
                 _torches = state;
                 owner.ParseNativeObjectStream("objectData7e96", placement);
                 return state;
@@ -818,7 +821,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (source is { Id: PartId.LightableTorch, SubId: 0 })
             return new LightableTorchRoomEntity(_torches, source.PackedPosition, LightableTorchDatabase.For(AssetRoot),
                 owner.OnSoundRequested, (position, tile) => _common.SetPuzzleTile(room, position, tile), room.Group);
-        if (source is { Id: PartId.DarkRoomHandler, SubId: 1 })
+        if (source is { Id: PartId.DarkRoomHandler, SubId: 0 or 1 } && _torches is not DarkRoomState)
             _torches = new DarkRoomState(room, LightableTorchDatabase.For(AssetRoot), owner.RoomTransitionOwnsPalette);
         if (source is { Id: PartId.DarkRoomHandler, SubId: 0 or 1 } && _torches is DarkRoomState dark)
             return new DarkRoomHandlerRoomEntity(new(source.Group, source.Room, source.Order,

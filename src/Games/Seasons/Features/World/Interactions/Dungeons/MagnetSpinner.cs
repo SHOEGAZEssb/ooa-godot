@@ -7,6 +7,7 @@ internal sealed partial class MagnetSpinner : DungeonInteractionVisualEntity, IR
     private readonly byte[] _poses = UnicornsCaveData.Shared.Values("interactionCode7b@table_75c1", 32);
     private const byte MagnetTile = 0x3f;
     private const int RideUpdates = 20, CollisionRadius = 7;
+    private readonly int _subId;
     private int _side = -1, _hold;
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node => this;
@@ -14,7 +15,7 @@ internal sealed partial class MagnetSpinner : DungeonInteractionVisualEntity, IR
     private bool _initialized;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !_initialized
-        ? InteractionGraphicsHeaders.For(AssetRoot).Get(SeasonsInteractionId.MagnetSpinner, 0) : null;
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(SeasonsInteractionId.MagnetSpinner, _subId) : null;
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
@@ -22,9 +23,10 @@ internal sealed partial class MagnetSpinner : DungeonInteractionVisualEntity, IR
         return ScreenTransitionPresentation.Visible;
     }
 
-    internal MagnetSpinner(SeasonsGameplaySession session, Vector2 position)
+    internal MagnetSpinner(SeasonsGameplaySession session, Vector2 position, int subId = 0)
     {
         _session = session;
+        _subId = subId;
         InitializeVisual(DungeonInteractionVisual.LoadStandalone(SeasonsGameContent.AssetRoot, "magnet_spinner"), position);
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
@@ -38,7 +40,9 @@ internal sealed partial class MagnetSpinner : DungeonInteractionVisualEntity, IR
         var link = frame.Player;
         if (_hold > 0 && --_hold != 0) _session.Entities.PlatformRiding.PublishSideScroll(this, true);
         int magnet = memory.ReadField("wMagnetGloveState");
-        AdvanceAnimation();
+        // func_75e7 freezes the idle animation and rejects mounting until the selected orb bit is set.
+        bool locked = (_subId & 0x80) != 0 && (memory.ReadField("wToggleBlocksState") & (1 << (_subId & 7))) == 0;
+        if (_side >= 0 || !locked) AdvanceAnimation();
         if (_side < 0)
         {
             var room = _session.Room;
@@ -56,7 +60,7 @@ internal sealed partial class MagnetSpinner : DungeonInteractionVisualEntity, IR
                 }
                 return;
             }
-            if (AnimationParameter != 0) return;
+            if (locked || AnimationParameter != 0) return;
             if (OracleObjectMath.StrictCardinalDirectionIndex(link.FacingVector) != (side ^ 2)) return;
             _side = side;
             _hold = RideUpdates;

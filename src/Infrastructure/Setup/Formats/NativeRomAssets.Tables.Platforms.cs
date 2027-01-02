@@ -58,7 +58,7 @@ internal sealed partial class NativeRomAssets
         {
             for (int index = 0; index < count; index++)
             {
-                string number = index.ToString(!_ages && dungeon is 3 or 4 or 6 or 0xff ? "d2" : "d");
+                string number = index.ToString(!_ages && dungeon is 3 or 4 or 6 or 7 or 8 or 0xff ? "d2" : "d");
                 string source = $"data/{_game}/movingPlatformScriptTable.s:{label}{number}";
                 rows.Append($"{dungeon:x2}\t{index:x2}\t");
                 int entry = Pointer(programs, index), p = entry;
@@ -104,6 +104,7 @@ internal sealed partial class NativeRomAssets
         if (!_ages)
         {
             ReadPrograms(6, Pointer(_symbols[directory], 6), 10, $"{directory}@dungeon06@platform");
+            ReadPrograms(7, Pointer(_symbols[directory], 7), 6, $"{directory}@dungeon07@platform");
             // movingPlatform_loadScript indexes this table directly when wDungeonIndex is $ff.
             int outside = _symbols["movingPlatform_nonDungeonScriptTable"];
             ReadPrograms(0xff, outside, (_symbols[directory] - outside) / sizeof(ushort), "movingPlatform_nonDungeon");
