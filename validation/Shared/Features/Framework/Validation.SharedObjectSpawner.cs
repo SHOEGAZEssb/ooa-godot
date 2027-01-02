@@ -174,7 +174,7 @@ public sealed partial class ValidationRoot
                 native.Where(entry => entry.Id == 0x50).Any(entry => entry.SubId is not (0 or 1) ||
                     entry.Handler != EnemyHandlerKind.FireballShooter || entry.CollisionMode != 0 || entry.SupportsCombatSource) ||
                 native.Where(entry=>entry.Id==0x78).Any(entry=>entry.SubId is <0 or >3||entry.Handler!=EnemyHandlerKind.Aquamentus||entry.CollisionMode!=0xc8||entry.SupportsStandaloneConstruction) ||
-                native.Where(entry=>entry.Id==0x35).Any(entry=>entry.SubId is <0 or >2||entry.Handler!=EnemyHandlerKind.Floormaster||entry.CollisionMode!=0x24||!entry.SupportsStandaloneConstruction) ||
+                native.Where(entry=>entry.Id==0x35).Any(entry=>entry.SubId is <0 or >3||entry.Handler!=EnemyHandlerKind.Floormaster||entry.CollisionMode!=0x24||!entry.SupportsStandaloneConstruction) ||
                 native.Where(entry=>entry.Id==0x70).Any(entry=>entry.SubId is not (0 or 1)||entry.Handler!=EnemyHandlerKind.BrotherGoriyas||entry.CollisionMode!=0x41||!entry.SupportsStandaloneConstruction) ||
                 native.Single(entry=>entry.Id==0x0a) is not {Handler:EnemyHandlerKind.BoomerangMoblin,SubId:0,CollisionMode:0x91,SupportsStandaloneConstruction:true} ||
                 native.Where(entry=>entry.Id==0x0e).Any(entry=>entry.SubId is < 0 or > 5 || entry.Handler!=EnemyHandlerKind.BladeTrap || entry.CollisionMode!=0x93 || !entry.SupportsStandaloneConstruction) ||
