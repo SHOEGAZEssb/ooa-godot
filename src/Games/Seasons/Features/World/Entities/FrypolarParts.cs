@@ -19,7 +19,7 @@ internal sealed partial class FrypolarFirePart : DungeonInteractionVisualEntity,
     public bool UpdatesDuringRoomEntityFreeze => _state == 0;
     internal FrypolarFirePart(FrypolarFireSpawn birth, RoomEntityManager world, OracleRoomData room)
     {
-        _birth = birth; _world = world; _room = room;
+        _birth = birth; _world = world; _room = room; _z = birth.ZHigh << 8;
         InitializeVisual(DungeonInteractionVisual.LoadStandalone(world.AssetRoot, "frypolar_fire"), birth.Position);
         Visible = false;
     }
@@ -40,13 +40,13 @@ internal sealed partial class FrypolarFirePart : DungeonInteractionVisualEntity,
                 Visible = true; ZIndex = ObjectDrawPriority.FromVisible(0xc1);
                 return;
             case 1:
-                if (NativePartBoundary.IsScreenBoundaryAtPoint(_room, Position)) { Finished = true; return; }
+                if (!NativePartBoundary.IsInside(_room, Position, _birth.Angle, CommonEnemyBehavior.Shared.ProjectileBoundaryOffsets)) { Finished = true; return; }
                 Position = NativeObjectMovement.ApplySpeed(_world.RuntimeState, OracleObjectPosition.FromPixels(Position), _speed, _birth.Angle).PrecisePosition;
                 if (OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, 0x0e))
                 {
                     _state = 2; _counter = 160;
                     if (_birth.SubId < 3)
-                        _world.TryCreatePart(new FrypolarFireSpawn(_birth.Parent, Position, _birth.SubId + 1, _birth.Angle, false));
+                        _world.TryCreatePart(new FrypolarFireSpawn(_birth.Parent, Position.Floor(), _birth.SubId + 1, _birth.Angle, false));
                     _world.OnSoundRequested(0x6f); SetAnimation(1); return;
                 }
                 break;
@@ -99,7 +99,7 @@ internal sealed partial class FrypolarIcePart : DungeonInteractionVisualEntity, 
 
     internal FrypolarIcePart(FrypolarIceSpawn birth, RoomEntityManager world, OracleRoomData room, BossBraceletData bracelet)
     {
-        _birth = birth; _world = world;
+        _birth = birth; _world = world; _z = birth.ZHigh << 8;
         _grab = bracelet.Grab;
         _throw = new(room, 0, () => _holder != null, () => _state == 2 && !_rest,
             () => Position, () => _z, CopyHeld, _ => _holder = null, () => _rest = true,

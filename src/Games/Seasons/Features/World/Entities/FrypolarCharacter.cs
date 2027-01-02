@@ -183,14 +183,14 @@ internal sealed partial class FrypolarCharacter : EnemyCharacter
                 {
                     int angle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), link.Floor());
                     if (_world.Random.Next().Value < 0x55)
-                        _world.TryCreatePart(new FrypolarFireSpawn(this, Position, 0, angle, false));
+                        _world.TryCreatePart(new FrypolarFireSpawn(this, Position.Floor(), 0, angle, false, _height));
                     else
                     {
-                        _world.TryCreatePart(new FrypolarFireSpawn(this, Position, 0, (angle - 2) & 31, false));
-                        _world.TryCreatePart(new FrypolarFireSpawn(this, Position, 0, (angle + 2) & 31, false));
+                        _world.TryCreatePart(new FrypolarFireSpawn(this, Position.Floor(), 0, (angle - 2) & 31, false, _height));
+                        _world.TryCreatePart(new FrypolarFireSpawn(this, Position.Floor(), 0, (angle + 2) & 31, false, _height));
                     }
                 }
-                else _world.TryCreatePart(new FrypolarIceSpawn(this, Position, false));
+                else _world.TryCreatePart(new FrypolarIceSpawn(this, Position.Floor(), false, _height));
                 break;
             case 13:
                 if (--_counter1 == 0)
@@ -212,5 +212,5 @@ internal sealed partial class FrypolarCharacter : EnemyCharacter
     }
 }
 
-internal sealed record FrypolarFireSpawn(FrypolarCharacter Parent, Vector2 Position, int SubId, int Angle, bool Intro) : PartSlotSpawn;
-internal sealed record FrypolarIceSpawn(FrypolarCharacter Parent, Vector2 Position, bool Intro) : PartSlotSpawn;
+internal sealed record FrypolarFireSpawn(FrypolarCharacter Parent, Vector2 Position, int SubId, int Angle, bool Intro, int ZHigh = 0) : PartSlotSpawn;
+internal sealed record FrypolarIceSpawn(FrypolarCharacter Parent, Vector2 Position, bool Intro, int ZHigh = 0) : PartSlotSpawn;
