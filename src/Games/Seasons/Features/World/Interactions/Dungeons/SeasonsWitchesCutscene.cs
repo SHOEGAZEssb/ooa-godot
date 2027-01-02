@@ -4,11 +4,13 @@ namespace Oracles;
 // scene; its native slot, menu and palette owners remain active.
 internal sealed class SeasonsWitchesCutscene(SeasonsGameplaySession session,
     NativeObjectInstruction source) : CutsceneCommandHost, INativeInteractionRoomEntity, IFixedRoomEntity,
-    IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ISeasonsPaletteUpdate
 {
     private NativeInteractionState _state = null!;
     private CutsceneCommandRunner _runner = null!;
     private readonly NativeScriptInputControl _input = new(session.Memory);
+    private readonly NativePaletteTransitionOwner _palette = new(session.Transitions);
+    void ISeasonsPaletteUpdate.AdvancePaletteBeforeObjects() => _palette.Advance();
     public Node2D? PresentationNode => null;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => !Finished && _state[0x44] == 0;
@@ -28,6 +30,7 @@ internal sealed class SeasonsWitchesCutscene(SeasonsGameplaySession session,
 
     public void ReleaseNativeInteractionSlot()
     {
+        _palette.Cancel();
         _runner.Clear();
         _input.Cancel();
         _state.Clear();
@@ -79,7 +82,7 @@ internal sealed class SeasonsWitchesCutscene(SeasonsGameplaySession session,
     public override bool GateOpen(string gate) => gate == "PaletteDone" ? !session.Transitions.NativePaletteFadeActive : throw UnsupportedCommand(gate);
     public override bool UpdateNativeHandler(string handler, CutsceneActorId? actor, int update, int frames, string payload) =>
         handler == "PaletteDone" ? !session.Transitions.NativePaletteFadeActive : throw UnsupportedCommand(handler);
-    public override void ShowText(int id, string message) => session.ShowText(id);
+    public override void ShowText(int id, string message) => session.ShowText(id, message);
     public override void ScriptEnded() { _input.Relinquish(); Finished = true; }
 
     public override void RunNativeHandler(string handler)
@@ -108,8 +111,8 @@ internal sealed class SeasonsWitchesCutscene(SeasonsGameplaySession session,
 
     private void SetRoomLighting(bool darker)
     {
-        if (darker) session.Transitions.BeginNativeRoomDarkening(-16);
-        else session.Transitions.BeginNativeRoomBrightening();
+        if (darker) _palette.Darken(-16);
+        else _palette.Brighten();
         session.Memory.SetWramByte(0xc4b2, 0);
         session.Memory.SetWramByte(0xc4b4, 0);
         session.Memory.SetWramByte(0xc4b1, 0x7e);
@@ -120,8 +123,7 @@ internal sealed class SeasonsWitchesCutscene(SeasonsGameplaySession session,
     {
         var world = session.Entities;
         if (!world.PartSlotAvailable) return;
-        var actor = NpcCharacter.CreateFromRecord(new SharedEffectDatabase(world.AssetRoot).Effect("Lightning")
-            .ToNpcRecord(0, 0x38, (int)pos.Y, (int)pos.X), world.AssetRoot);
+        var actor = session.OpeningData.CreateActor(0x27, 0, pos);
         var effect = new LightningEffect(actor, () => world.Random.Next().Value, session.Sound.PlaySound,
             world.BeginScreenShake, debris => world.TryCreateInteraction(new KillEnemyPuffSpawn(debris)), world.AssetRoot);
         world.AddEntity(new LightningRoomEntity(actor, effect, subId: 1, var03: 0, allocatedByGetFreePartSlot: true));
