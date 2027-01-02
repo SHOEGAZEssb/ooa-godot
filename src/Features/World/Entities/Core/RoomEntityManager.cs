@@ -3608,8 +3608,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	private IEnumerable<byte> RunMagnetBallUpdates(Player player, bool frozen)
 	{
 		if (_runtimeState.Game != OracleGame.Seasons) yield break;
-		using var balls = new RoomEntitySnapshot<MagnetBall>(_activeEntities);
-		foreach (var ball in balls.Entities)
+		// There is only one reserved native ITEM $dd slot.
+		if (_activeEntities.OfType<MagnetBall>().FirstOrDefault() is { } ball)
 		{
 			// ITEM $dd owns the same resident header after its source interaction retires.
 			if (ball.PendingGraphicsHeader is byte header && ObjectGraphics.RequireForRoomObject(ball,header))
