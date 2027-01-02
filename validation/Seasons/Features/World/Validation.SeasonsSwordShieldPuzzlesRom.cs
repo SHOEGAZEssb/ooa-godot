@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                     FailIf(!eye.PendingHit || result.Effect != SeedHitResult.Activate,"Original slingshot collision consumes its projectile and queues eye hit.");
                     native[at+0x2a]=0x9a;
                 }
-                native.AdvanceParts(session.FrameCounter+1);
+                native[0xcc00]=(byte)(session.FrameCounter+1); native.AdvanceParts();
                 app.Step(1,Vector2.Zero,batched:batched);
                 FailIf(eye.Counter != native[at+6] || eye.Visible != ((native[at+0x1a]&0x80)!=0) ||
                     (session.Entities.ActiveTriggers&1) != (native.ReadNativeByte(0xccba)&1),
