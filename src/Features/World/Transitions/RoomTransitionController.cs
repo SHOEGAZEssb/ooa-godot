@@ -2211,8 +2211,10 @@ public class RoomTransitionController : IDisposable
 			// entrance walk calls warpUpdateRespawnPoint at this stage.
 			bool recordLocalRespawn = ExtendedSequenceActive || _roomPackArrival is not null ||
 				_pendingWarp.MountedArrival || _destinationWalk && _rooms.ActiveGroup < 6;
+			// warpTransition5/6/7 finish the same D0 allocation; its fractional
+			// XY bytes survive a steerable landing just as they survive a room pack.
 			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
-				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
+				_roomPackArrival is not null || _destinationFall ? _player.PrecisePosition : _player.Position,
 				arrivalMovementAngle: arrivalAngle, preserveNativeAnimation: _roomPackArrival is not null,
 				preserveNativeAngle: _roomPackArrival is not null || ExtendedSequenceActive, recordSafe: recordLocalRespawn,
 				preserveNativeSubstate: _roomPackArrival is not null,

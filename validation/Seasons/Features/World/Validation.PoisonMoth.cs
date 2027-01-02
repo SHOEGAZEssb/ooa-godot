@@ -192,8 +192,12 @@ public sealed partial class ValidationRoot
             CheckArrival(arrivalVisits);
             while (arrivalVisits < 34 && arrival[0xd004] == 0x0a)
             {
-                arrival.UpdateLinkItems(s.Entities.FrameCounter, 0x10);
-                app.Step(1, Vector2.Right);
+                // One diagonal visit guarantees nonzero low XY bytes at landing.
+                // The native transition finishes the existing D0 without truncating them.
+                bool diagonal=arrivalVisits==5;
+                arrival.SetNativeByte(s.Memory.FieldAddress("wLinkAngle"),diagonal?(byte)12:(byte)8);
+                arrival.UpdateLinkItems(s.Entities.FrameCounter, diagonal?(byte)0x90:(byte)0x10);
+                app.Step(1, diagonal?new Vector2(1,1):Vector2.Right);
                 CheckArrival(++arrivalVisits);
             }
             if (arrivalVisits < 34) app.Step(34 - arrivalVisits, Vector2.Right);
