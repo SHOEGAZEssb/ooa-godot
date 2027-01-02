@@ -209,7 +209,18 @@ public sealed partial class ValidationRoot
                             $"{game}: native $2b boomerang status differs for blue={blue}.");
                         for (int visit = 0; visit < 242; visit++)
                         {
+                            if (visit == 0)
+                            {
+                                link.WarpTo(actor.Position.Floor());
+                                native.Word(0xd00a,(int)link.Position.Y*256);native.Word(0xd00c,(int)link.Position.X*256);
+                            }
+                            if (visit == 2)
+                            {
+                                link.WarpTo(new(120,24));native.Word(0xd00a,24*256);native.Word(0xd00c,120*256);
+                            }
                             Step();
+                            if(visit<2)FailIf(link.NativeContactSignal||native[0xd02a]!=0||link.Inventory.HealthQuarters!=health,
+                                "The source stun counter suppresses Link contact while the Armos is still visible.");
                             FailIf(actor.StunCounter != native[child + 0x2e] || actor.InvincibilityCounter != native[child + 0x2b] ||
                                 (int)actor.State != native[child + 4] || actor.Position != new Vector2(native.Word(child + 0x0c), native.Word(child + 0x0a)) / 256,
                                 $"{game}: native $2b stun visit {visit + 1} differs for blue={blue}.");

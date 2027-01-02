@@ -13,6 +13,7 @@ internal sealed class ArmosRoomEntity
     private int _swordCollision=ItemCollisionType.L1Sword;
 
     public bool MeleeReportsContact => true;
+    protected override bool Stunned => Entity.StunCounter != 0;
     public override int DimitriCollisionMode => Entity.StatueContactEnabled
         ? ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.Armos) : Entity.ActiveCollisionMode;
     public override int DimitriCollisionType => Entity.StatueContactEnabled ? EnemyId.Podoboo : EnemyId.Armos;
