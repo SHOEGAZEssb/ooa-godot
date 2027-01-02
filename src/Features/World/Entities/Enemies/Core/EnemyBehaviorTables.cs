@@ -597,7 +597,20 @@ internal readonly record struct WallmasterBehaviorProfile(
     int ResetDelayFrames,
     int FlickerBelowZ,
     int VisibleBelowZ,
-    IReadOnlyList<EnemyBehaviorValue> Sources);
+    IReadOnlyList<EnemyBehaviorValue> Sources)
+{
+    private static readonly ConcurrentDictionary<string,Lazy<WallmasterBehaviorProfile>> Packs=new();
+    internal static WallmasterBehaviorProfile For(string root)=>Packs.GetOrAdd(root,static path=>new(()=>Load(path))).Value;
+    private static WallmasterBehaviorProfile Load(string root)
+    {
+        if(OracleAssetPack.GameFor(root)==OracleGame.Ages)return EnemyBehaviorTables.For(root).Wallmaster;
+        var rows=GeneratedTable.Load(root+"metadata/wallmaster_behavior.tsv",
+            new("Wallmaster native operands",GeneratedTableKeySemantics.Unique,["index","value","source"],["index"],headerRequired:true));
+        var values=rows.Rows.OrderBy(r=>r.UnsignedDecimal(0)).Select(r=>new EnemyBehaviorValue(r.Decimal(1),r.RequiredString(2))).ToArray();
+        if(values.Length!=10)throw new InvalidOperationException("Wallmaster source operand count.");
+        return new(values[0].Value,values[1].Value,values[2].Value,values[3].Value,values[4].Value,values[5].Value,values[6].Value,values[7].Value,values[8].Value,values[9].Value,values);
+    }
+}
 
 internal readonly record struct MoblinBoomerangBehaviorProfile(
     int OutboundFrames,

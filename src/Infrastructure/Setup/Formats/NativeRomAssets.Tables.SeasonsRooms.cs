@@ -47,7 +47,7 @@ internal sealed partial class NativeRomAssets
         const string pattern = "d4floorTrapRoom_tilesToBreak";
         const string traps = "seasonsTable_0c_694c";
         rows.Clear().Append("# subid\tprobe-y\tsegments\tsource\n");
-        foreach (int sub in new[] { 1, 3 })
+        foreach (int sub in new[] { 1, 2, 3 })
         {
             int p = Pointer(_symbols[traps], sub);
             var segments = new System.Collections.Generic.List<string>();

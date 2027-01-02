@@ -62,6 +62,8 @@ internal sealed partial class NativeRomAssets
             Add("objects/digdogger_palette.bin", Colors(0x48a8));
             // enemyCode7d loads PALH_SEASONS_85 into OBJ palette 6.
             Add("objects/manhandla_palette.bin", Colors(0x48b0));
+            Add("objects/medusa_head_palette.bin", Colors(0x48c0)); // PALH_SEASONS_88, OBJ6
+            Add("objects/link_stone_palette.bin", Colors(0x4888)); // PALH_SPR_LINK_STONE, OBJ7
             // PALH_ac replaces OBJ palettes 6 and 7 for the Room of Rites.
             Add("objects/rites_palette6.bin", Colors(0x5e30));
             Add("objects/rites_palette7.bin", Colors(0x5e38));

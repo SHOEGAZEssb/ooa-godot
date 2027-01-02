@@ -182,6 +182,7 @@ internal sealed class EnemyHandlerRegistry
         "vire" => EnemyHandlerKind.Vire,
         "gleeok" => EnemyHandlerKind.Gleeok,
         "frypolar" => EnemyHandlerKind.Frypolar,
+        "medusa-head" => EnemyHandlerKind.MedusaHead,
         "poe-sister" => EnemyHandlerKind.PoeSister,
         "digdogger" => EnemyHandlerKind.Digdogger,
         "manhandla" => EnemyHandlerKind.Manhandla,
@@ -195,6 +196,7 @@ internal sealed class EnemyHandlerRegistry
         "arrow-darknut" => EnemyHandlerKind.ArrowDarknut,
         "lynel" => EnemyHandlerKind.Lynel,
         "podoboo-tower" => EnemyHandlerKind.PodobooTower,
+        "podoboo" => EnemyHandlerKind.Podoboo,
         "rope" => EnemyHandlerKind.Rope,
         "beetle" => EnemyHandlerKind.Beetle,
         "butterfly" => EnemyHandlerKind.Butterfly,
@@ -307,8 +309,11 @@ internal sealed record EnemyHandlerDescriptor(
         // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
         Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula or
             EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap or
-            EnemyHandlerKind.Syger or EnemyHandlerKind.Vire or EnemyHandlerKind.PoeSister or EnemyHandlerKind.Gleeok or EnemyHandlerKind.Frypolar or EnemyHandlerKind.Digdogger or EnemyHandlerKind.Manhandla or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
+            EnemyHandlerKind.Syger or EnemyHandlerKind.Vire or EnemyHandlerKind.PoeSister or EnemyHandlerKind.Gleeok or EnemyHandlerKind.Frypolar or EnemyHandlerKind.MedusaHead or EnemyHandlerKind.Digdogger or EnemyHandlerKind.Manhandla or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
         (Handler != EnemyHandlerKind.LikeLike || SubId == 0) &&
+        // Podoboo particles require their source parent; the Seasons Wallmaster requires a dungeon return room.
+        (Handler != EnemyHandlerKind.Podoboo || SubId == 0) &&
+        (Handler != EnemyHandlerKind.Wallmaster || OracleAssetPack.GameFor(AssetRoot) == OracleGame.Ages) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or
             EnemyHandlerKind.Beamos or EnemyHandlerKind.DekuScrub);
@@ -398,6 +403,7 @@ internal enum EnemyHandlerKind
     Vire,
     Gleeok,
     Frypolar,
+    MedusaHead,
     PoeSister,
     Digdogger,
     Manhandla,
@@ -411,6 +417,7 @@ internal enum EnemyHandlerKind
     ArrowDarknut,
     Lynel,
     PodobooTower,
+    Podoboo,
     Rope,
     BladeTrap,
     IronMask,

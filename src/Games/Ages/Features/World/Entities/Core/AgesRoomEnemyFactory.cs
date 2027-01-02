@@ -204,31 +204,9 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 {
                     throw MissingEnemyDefinition(handler, source);
                 }
-                var wallmaster = new WallmasterCharacter
-                {
-                    Name = $"Wallmaster_{source.Order}_{instance}",
-                    ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
-                };
-                (int destinationGroup, int destinationRoom) =
-                    ResolveWallmasterDestination(source);
-                WallmasterCharacter? SpawnHand()
-                {
-                    var allocated = owner.TryAllocateEnemy(_ =>
-                    {
-                        var hand = new WallmasterCharacter { Name = "WallmasterHand", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
-                        hand.Initialize(wallmasterRecord with { SubId = 1 }, room, Vector2.Zero, 0, owner.Random, parent: wallmaster);
-                        return new WallmasterRoomEntity(hand, owner.OnSoundRequested, owner.OnRoomWarpRequested,
-                            source.Group, source.Room, destinationGroup, destinationRoom,
-                            combatSource with { SubId = 1, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted, KillableEnemyIndex = 0 });
-                    }, nativeEnabled: 1); // wallmaster_state1 -> ecom_spawnUncountedEnemyWithSubid01
-                    return allocated?.Node as WallmasterCharacter;
-                }
-                wallmaster.Initialize(wallmasterRecord, room, position, source.Y, owner.Random, spawnChild: SpawnHand);
-                return new WallmasterRoomEntity(
-                    wallmaster, owner.OnSoundRequested, owner.OnRoomWarpRequested,
-                    source.Group, source.Room,
-                    destinationGroup, destinationRoom,
-                    combatSource);
+                (int destinationGroup, int destinationRoom) = ResolveWallmasterDestination(source);
+                return WallmasterRoomEntity.Create(wallmasterRecord, source, room, position, instance,
+                    combatSource, owner, destinationGroup, destinationRoom);
 
             case EnemyHandlerKind.HardhatBeetle:
                 if (!enemies.TryGetImportedEnemyDefinition(

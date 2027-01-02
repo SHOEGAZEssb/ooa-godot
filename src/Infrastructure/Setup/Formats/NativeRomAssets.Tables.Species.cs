@@ -235,6 +235,22 @@ internal sealed partial class NativeRomAssets
         Series("radii", EnemySource + "podobooTower.s:@data", Data("enemyCode2d@data", 15));
         Series("collision-effects", $"data/{_game}/objectCollisionTable.s:objectCollisionTable+01e0", Effects(0x0f));
         Table("metadata/podoboo_tower_behavior", rows.ToString());
+        if (!_ages)
+        {
+            // Seasons uses the same wallmaster.s dispatch but not the legacy Ages behavior archive.
+            start = _symbols["enemyCode28"];
+            rows.Clear().Append("# index\tvalue\tsource\n");
+            Values("object_code/common/enemies/wallmaster.s:state-entry-operands",
+                B(0x6a), B(0x80), (sbyte)B(0xc6), B(0xdb), B(0xf3), B(0x102), B(0x156), B(0x144), (sbyte)B(0x161), (sbyte)B(0x166));
+            Table("metadata/wallmaster_behavior", rows.ToString());
+            var podoboo = new StringBuilder("# value\tsource\n");
+            podoboo.Append($"{Operand("podoboo_state8",7)}\tobject_code/common/enemies/podoboo.s:podoboo_state8\n");
+            podoboo.Append($"{(short)Word(_symbols["podoboo_beginMovingUp"]+16)}\tobject_code/common/enemies/podoboo.s:podoboo_beginMovingUp\n");
+            podoboo.Append($"{Operand("podoboo_updatePosition",17)}\tobject_code/common/enemies/podoboo.s:podoboo_updatePosition\n");
+            foreach(var value in Bytes("podoboo_counter1Vals",4)) podoboo.Append($"{value}\tobject_code/common/enemies/podoboo.s:podoboo_counter1Vals\n");
+            Table("objects/podoboo_behavior",podoboo.ToString());
+        }
+
 
         rows.Clear().Append("# profile\tindex\tvalue\tsource\n");
         start = _symbols["enemyCode35"];

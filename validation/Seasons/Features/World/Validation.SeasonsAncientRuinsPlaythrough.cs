@@ -9,6 +9,9 @@ public sealed partial class ValidationRoot
     private void ValidateSeasonsExplorersCryptAllRooms() => ValidateSeasonsDungeonRoomAdmission(7);
 
     [Godot.IgnoreMember]
+    private void ValidateSeasonsSwordShieldMazeAllRooms() => ValidateSeasonsDungeonRoomAdmission(8);
+
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDungeonRoomAdmission(int dungeonIndex)
     {
         var root = StartSeasonsAfterImpa(false);

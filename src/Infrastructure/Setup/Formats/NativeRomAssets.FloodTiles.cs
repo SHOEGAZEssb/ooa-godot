@@ -180,6 +180,15 @@ internal sealed partial class NativeRomAssets
             freeze.Append($"{i}\t{_rom[upper + i]:x2}\t{Convert.ToHexString(_rom.AsSpan(list, end - list))}\tobject_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s:table_5b0d\n");
         }
         Table("objects/d8_freezing_lava", freeze.ToString());
+        var paths = new StringBuilder("# pattern\tpositions\tsource\n");
+        int pathPointers = _symbols["interactionCode67@table_579a"];
+        for (int i = 0; i < 4; i++)
+        {
+            int list = Pointer(pathPointers + i * 2, 0), end = list;
+            while (_rom[end++] != 0x1c) { }
+            paths.Append($"{i}\t{Convert.ToHexString(_rom.AsSpan(list, end - list))}\tobject_code/seasons/interactions/swordShieldMazeArmosPatternPuzzle.s:table_579a\n");
+        }
+        Table("objects/d8_armos_paths", paths.ToString());
 
         rows.Clear().Append("# position\tangle\thalf-steps\n");
         foreach (int offset in new[] { 36, 44 })

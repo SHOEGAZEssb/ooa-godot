@@ -398,6 +398,9 @@ public partial class Player
 		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames,ShieldCollisionBounds.GetCenter(), nativeContactMask);
 	}
 
+    internal void ApplyMedusaBeamShieldRecoil(int angle)
+    { _enemyKnockbackAngle=angle; _enemyKnockbackFrames=0x18; }
+
 	internal void SetNativeContactRecoilCounters(int counter, int? angle = null)
 	{
 		if (angle.HasValue) _enemyKnockbackAngle = angle.Value;

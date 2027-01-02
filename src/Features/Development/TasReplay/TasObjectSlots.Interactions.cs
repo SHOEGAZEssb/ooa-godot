@@ -2086,7 +2086,7 @@ internal sealed partial record TasObjectSlots
             }
             else if (actor is NativeSplashRoomEntity && actor.PresentationNode is SplashEffect splash)
             {
-                slot.SetIdentity(splash.NativeId, 0);
+                slot.SetIdentity(splash.NativeId, splash.NativeSubId);
                 slot.fields["enabled"] = (ordinaryEnabled) | (splash.Initialized ? 0x80 : 0);
                 slot.fields["state"] = splash.Initialized ? 1 : 0;
                 slot.SetVisibility(splash.Visible, splash.NativeVisibleFlags);

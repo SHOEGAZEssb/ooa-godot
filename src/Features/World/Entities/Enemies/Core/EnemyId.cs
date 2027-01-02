@@ -72,6 +72,8 @@ public static class EnemyId
     public const int Podoboo = 0x29;
     // constants/common/enemies.s: ENEMY_GIANT_BLADE_TRAP
     public const int GiantBladeTrap = 0x2a;
+    // constants/seasons/enemies.s: ENEMY_FLAME_TRAP
+    public const int FlameTrap = 0x2b;
     // constants/common/enemies.s: ENEMY_CHEEP_CHEEP
     public const int CheepCheep = 0x2c;
     // constants/common/enemies.s: ENEMY_PODOBOO_TOWER

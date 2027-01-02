@@ -30,8 +30,8 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
 
     internal void Initialize(ImportedEnemyDefinition definition, OracleRoomData room, Vector2 position, OracleRandom random)
     {
-        if (definition.Id != EnemyId.BallAndChainSoldier || definition.SubId != 0)
-            throw new NotSupportedException("ballAndChainSoldier.s: handler requires ENEMY $4b:$00.");
+        if (definition.Id != EnemyId.BallAndChainSoldier || definition.SubId is not (0 or 1))
+            throw new NotSupportedException("ballAndChainSoldier.s: handler requires ENEMY $4b:$00/$01.");
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true, deferNativeInitialization: true);
         Record = definition;
         _data = BallChainData.For(definition.AssetRoot);

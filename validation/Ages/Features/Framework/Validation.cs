@@ -655,6 +655,13 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsExplorersCryptArmosRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsExplorersCryptBoss, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldPuzzlesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldArmosPatternRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldAdditionalEnemiesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldMazeAllRooms, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsMedusaStoneRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldMedusaRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldMazeBossPlaythrough, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldSlingshotChestPlaythrough, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldEyeStatuesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldFrozenLavaRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSwordShieldFrypolarRom, requiresRom: true, usesAgesFixture: false);

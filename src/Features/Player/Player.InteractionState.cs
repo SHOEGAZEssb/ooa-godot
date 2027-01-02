@@ -139,7 +139,7 @@ public partial class Player
 			if (_palaceTossSubstate >= 0) return 0x0f;
 			if (_squishAnimation is not null) return 0x11;
 			if (_ledgeJumpState != LedgeJumpState.None) return 0x12;
-			if (CollapsedActive) return 0x14;
+			if (CollapsedActive) return StoneActive ? 0x13 : 0x14;
 			// bank1 scrolling and cutscene05 preserve normal Link's object.
 			// A full warp or vehicle changes ownership independently and
 			// must not be inferred from its presentation transition.

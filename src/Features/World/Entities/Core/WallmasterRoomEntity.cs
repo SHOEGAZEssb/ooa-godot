@@ -11,6 +11,32 @@ internal sealed class WallmasterRoomEntity
     private readonly int _destinationGroup;
     private readonly int _destinationRoom;
 
+    internal static WallmasterRoomEntity Create(ImportedEnemyDefinition definition, RoomObjectRecord source,
+        OracleRoomData room, Vector2 position, int instance, EnemyCombatSourceDescriptor combat,
+        RoomEntityManager owner, int destinationGroup, int destinationRoom)
+    {
+        var wallmaster = new WallmasterCharacter
+        {
+            Name = $"Wallmaster_{source.Order}_{instance}",
+            ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
+        };
+        WallmasterCharacter? SpawnHand()
+        {
+            var allocated = owner.TryAllocateEnemy(_ =>
+            {
+                var hand = new WallmasterCharacter { Name = "WallmasterHand", ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex };
+                hand.Initialize(definition with { SubId = 1 }, room, Vector2.Zero, 0, owner.Random, parent: wallmaster);
+                return new WallmasterRoomEntity(hand, owner.OnSoundRequested, owner.OnRoomWarpRequested,
+                    source.Group, source.Room, destinationGroup, destinationRoom,
+                    combat with { SubId = 1, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted, KillableEnemyIndex = 0 });
+            }, nativeEnabled: 1);
+            return allocated?.Node as WallmasterCharacter;
+        }
+        wallmaster.Initialize(definition, room, position, source.Y, owner.Random, spawnChild: SpawnHand);
+        return new WallmasterRoomEntity(wallmaster, owner.OnSoundRequested, owner.OnRoomWarpRequested,
+            source.Group, source.Room, destinationGroup, destinationRoom, combat);
+    }
+
     public override int DimitriCollisionType => Entity.CollisionIdentity;
 
     public WallmasterRoomEntity(

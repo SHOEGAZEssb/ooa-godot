@@ -1154,7 +1154,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             Name = spawn.Hazard == HazardType.Lava ? "EnemyLavaSplash" : "EnemyWaterSplash",
             ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex
         };
-        effect.InitializeNative(AssetRoot, spawn.Position, spawn.Hazard, owner.OnSoundRequested, spawn.ZHigh);
+        effect.InitializeNative(AssetRoot, spawn.Position, spawn.Hazard, owner.OnSoundRequested, spawn.ZHigh,spawn.SubId);
         effect.SetPhysicsProcess(false);
         return new NativeSplashRoomEntity(effect);
     }

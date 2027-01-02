@@ -199,6 +199,7 @@ internal static partial class NativeIndexCompiler
                 "tileReplacement_group5Map65@leftLava", "tileReplacement_group5Map65@bottomRightLava",
                 "tileReplacement_group5Map67@topLeftLava", "tileReplacement_group5Map67@topRightLava", "tileReplacement_group5Map67@bottomLava",
                 "interactionCode69@subid0@state0@table_5976", "table_5b0d",
+                "interactionCode67@table_579a", "enemyCode28", "podoboo_state8", "podoboo_beginMovingUp", "podoboo_updatePosition", "podoboo_counter1Vals",
 
                 "item13OamDataPointers", "itemCode24@slingshotAngleTable", "seasonsTable_0c_694c",
                 "table_5053",

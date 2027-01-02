@@ -21,6 +21,16 @@ internal sealed class PlayerSpriteLibrary(string assetRoot)
         _nativeFrames.Add(key,frame);
         return frame;
     }
+    private readonly Dictionary<(int Graphic,int Direction),(Texture2D Texture,Vector2 Offset)> _stoneFrames = new();
+    internal (Texture2D Texture,Vector2 Offset) StoneFrame(int graphic,int direction)
+    {
+        var key=(graphic,direction);
+        if (_stoneFrames.TryGetValue(key,out var frame)) return frame;
+        var record=LinkNativeAnimationDatabase.For(AssetRoot).Graphic(graphic,direction,SpecialObjectId.Link);
+        frame=OracleOamCompositor.BuildPositionedOamTexture(OracleGraphicsCache.LoadImage(AssetRoot+"gfx/spr_link.png"),
+            record.Oam,0,7,OracleGraphicsData.LoadPaletteColors(AssetRoot+"objects/link_stone_palette.bin",true),true,sourceOffset:record.SourceOffset);
+        _stoneFrames.Add(key,frame);return frame;
+    }
     internal Texture2D WalkTexture { get; private set; } = null!;
 
     internal void PrepareWalkTexture() => WalkTexture = BuildLinkTexture(damagePalette: false);

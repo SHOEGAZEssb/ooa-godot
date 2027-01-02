@@ -127,7 +127,10 @@ internal static partial class NativeIndexCompiler
             Register(0x09, "octorok", 0x00, 0x01, 0x02, 0x03);
             Register(0x0c, "arrow-moblin", 0x00, 0x01, 0x02);
             Register(0x0e, "blade-trap", 0x00, 0x01, 0x02, 0x03, 0x04, 0x05);
-            Register(0x0f, "rolling-spike-trap", 0x01, 0x03);
+            Register(0x0f, "rolling-spike-trap", 0x01, 0x02, 0x03);
+            Register(0x2b, "blade-trap", 0x03, 0x04);
+            Register(0x28, "wallmaster");
+            Register(0x29, "podoboo", 0x00, 0x01);
             Register(0x10, "rope", 0x00, 0x01, 0x02, 0x03);
             Register(0x1e, "piranha");
             Register(0x20, "arrow-moblin", 0x00, 0x01);
@@ -162,10 +165,11 @@ internal static partial class NativeIndexCompiler
             Register(0x06, "gleeok");
             Register(0x76, "poe-sister", 0x00, 0x01);
             Register(0x77, "frypolar", 0x00, 0x01);
+            Register(0x7f, "medusa-head");
             Register(0x7e, "poe-sister", 0x00, 0x01);
             Register(0x7c, "digdogger");
             Register(0x7d, "manhandla");
-            Register(0x4b, "ball-chain-soldier");
+            Register(0x4b, "ball-chain-soldier", 0x00, 0x01);
             Register(0x7b, "gohma");
             Register(0x78, "aquamentus", 0x00, 0x01, 0x02, 0x03);
             Register(0x79, "dodongo");

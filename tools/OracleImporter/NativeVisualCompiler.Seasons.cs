@@ -206,6 +206,7 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x57), 6);
             AnimationSet(Interaction(0x58), 8);
             AnimationSet(Interaction(0x5d), 1);
+            AnimationSet(Interaction(0x67), 1);
             AnimationSet(Interaction(0x68), 1);
             AnimationSet(Interaction(0x69), 3);
             AnimationSet(Interaction(0x6a), 10, 7, 8, 9);
@@ -323,6 +324,7 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x57, 1);
             ActorSet(0x58, 1);
             ActorSet(0x5d, [0x06, 0x07, 0x08]);
+            ActorSet(0x67, 1);
             ActorSet(0x68, 1);
             ActorSet(0x69, [0x01, 0x02, 0x03]);
             ActorSet(0x6a, "spr_subrosian_2", 3);
@@ -405,6 +407,9 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x43, 3, 0x00);
             EnemySet(0x08, 2, 0x00);
             EnemySet(0x0e, 3, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05);
+            EnemySet(0x2b, 1, 0x03, 0x04);
+            EnemySet(0x28, 2, 0x00);
+            EnemySet(0x29, 4, 0x00, 0x01);
             EnemySet(0x14, 2, 0x00);
             EnemySet(0x18, 3, 0x00);
             EnemySet(0x1a, 1, 0x00);
@@ -422,7 +427,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x06, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09], "spr_gleeok_1,spr_gleeok_2", Sequence(5));
             EnemySet(0x76, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
             EnemySet(0x7e, [0x00, 0x01], "spr_poe_sisters_1,spr_poe_sisters_2", Sequence(6));
-            EnemySet(0x4b, 2, 0x00);
+            EnemySet(0x4b, 2, 0x00, 0x01);
             EnemySet(0x7d, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06], "spr_manhandla_1,spr_manhandla_2", Sequence(15));
             EnemySet(0x7c, [0x00, 0x01, 0x02], "spr_digdogger_1,spr_digdogger_2,spr_digdogger_3", Sequence(10));
             EnemySet(0x55, 5, 0x00);
@@ -446,7 +451,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x4f, 10, 0x00, 0x01, 0x02, 0x03);
             EnemySet(0x53, 2, 0x00, 0x02);
             EnemySet(0x72, [0x00], "spr_omuai_1,spr_omuai_2", Sequence(7));
-            EnemySet(0x0f, 5, 0x01, 0x03);
+            EnemySet(0x0f, 5, 0x01, 0x02, 0x03);
             EnemySet(0x73, [0x00], "spr_agahnim_1,spr_agahnim_2,spr_agahnim_3", Sequence(16));
             EnemySet(0x7b, [0x00, 0x01, 0x02, 0x03], "spr_gohma_1,spr_gohma_2,spr_gohma_3", Sequence(18));
             EnemySet(0x46, [0x00, 0x01, 0x02, 0x03], "spr_gohma_2,spr_gohma_3", Sequence(1));

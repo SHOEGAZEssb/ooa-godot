@@ -2526,12 +2526,12 @@ public sealed partial class RoomEntityManager : IDisposable
 		return true;
 	}
 
-	internal bool TryCreateSplash(Vector2 position, HazardType hazard)
+	internal bool TryCreateSplash(Vector2 position, HazardType hazard,int subId=0)
 	{
 		// linkCreateSplash/objectCreateInteractionWithSubid00 check the
 		// shared physical pool before creating $03/$04. State0 owns the cue.
 		if (!InteractionSlotAvailable) return false;
-		Spawn<SplashEffect>(new EnemySplashSpawn(position, hazard));
+		Spawn<SplashEffect>(new EnemySplashSpawn(position, hazard,SubId:subId));
 		return true;
 	}
 
@@ -4424,4 +4424,5 @@ internal enum ObjectFellInHoleKind
 internal sealed record EnemySplashSpawn(
 	Vector2 Position,
 	HazardType Hazard,
-	int ZHigh = 0) : RoomEntitySpawn;
+	int ZHigh = 0,
+	int SubId = 0) : RoomEntitySpawn;

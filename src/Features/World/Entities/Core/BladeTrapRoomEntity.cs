@@ -39,6 +39,9 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
 
     public override void HandleLinkContact(Player player)
     {
+        // The circular flame shares movement, but its source collision mode $04
+        // admits contact damage only (no shield recoil or weapon collision).
+        if (Entity.Record.Id == EnemyId.FlameTrap) { base.HandleLinkContact(player); return; }
         if (!Entity.CollisionEnabled || !player.EnemyContactHeightOverlaps(0)) return;
         // collision row $13 uses effect $06 for every shield level. The
         // enemy receives no damage/knockback; Link receives LINKDMG_$14.
@@ -82,7 +85,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
 
     public override SeedHitResult ApplySeedHit(Rect2 hitbox, Vector2 sourcePosition,
         int seedItem, ICollection<RoomEntitySpawn> spawns) =>
-        seedItem is >= 0x20 and <= 0x24 && Entity.CollisionEnabled &&
+        Entity.Record.Id != EnemyId.FlameTrap && seedItem is >= 0x20 and <= 0x24 && Entity.CollisionEnabled &&
         Entity.InvincibilityCounter == 0 && CombatDescriptor.Combat.Intersects(hitbox)
             ? SeedHitResult.Activate : SeedHitResult.None;
 
@@ -93,7 +96,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
         Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns)
     {
         var collisions=ObjectCollisionDatabase.For(AssetRoot);
-        int effect = collisions.Effect(collisions.EnemyMode(EnemyId.BladeTrap),collisions.ItemColumn(collision));
+        int effect = collisions.Effect(collisions.EnemyMode(Entity.Record.Id),collisions.ItemColumn(collision));
         if (!Entity.CollisionEnabled || Entity.InvincibilityCounter != 0 ||
             !CombatDescriptor.Combat.Intersects(hitbox)) return false;
         return effect switch

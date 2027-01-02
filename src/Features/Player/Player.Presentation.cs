@@ -127,7 +127,12 @@ public partial class Player
 	{
 		if (CollapsedActive)
 		{
-			if(_collapseParameter==0)DrawTexture(ScriptedLinkAnimationTexture(2,false),NormalSpriteOrigin+Vector2.Down*EnemyContactZ);
+			if (StoneActive)
+			{
+				var frame = Sprites.StoneFrame(_inventory.RuntimeState.ReadWramByte(0xd031),(int)_facing);
+				DrawTexture(frame.Texture,frame.Offset + Vector2.Down*EnemyContactZ);
+			}
+			else if(_collapseParameter==0)DrawTexture(ScriptedLinkAnimationTexture(2,false),NormalSpriteOrigin+Vector2.Down*EnemyContactZ);
 			else DrawWalkLinkBody(_linkWalkAnimationFrame,Vector2.Down*EnemyContactZ);
 			return;
 		}

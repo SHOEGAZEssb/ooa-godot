@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>
 /// Setup reveals the effect and requests sound. The last animation frame survives one terminal update.
 /// </summary>
-public partial class SplashEffect : FixedEffectNode2D
+public partial class SplashEffect : FixedEffectNode2D, INativeInteractionTiming
 {
     private const int WaterFrameDuration = 4;
     private const int LavaFrameDuration = 2;
@@ -15,6 +15,11 @@ public partial class SplashEffect : FixedEffectNode2D
     private Action<int> _playSound = null!;
 
     public bool IsLava { get; private set; }
+    internal int NativeSubId { get; private set; }
+    private int _slot;
+    private Func<int>? _frameCounter;
+    void INativeInteractionTiming.BindNativeTiming(int interactionSlot,Func<int> frameCounter)
+    { _slot=interactionSlot;_frameCounter=frameCounter; }
     internal override bool Finished { get; private protected set; }
     internal int AnimationFrame => Mathf.Min((int)(_frames / _frameDuration), _frameCount - 1);
     internal int DurationFrames => _frameCount * _frameDuration;
@@ -25,16 +30,16 @@ public partial class SplashEffect : FixedEffectNode2D
 
     internal int ZHigh { get; private set; }
     internal int NativeId => IsLava ? InteractionId.LavaSplash : InteractionId.Splash;
-    internal int NativeVisibleFlags => Visible ? 0x83 : 0;
+    internal int NativeVisibleFlags => Visible ? 0x83 : Initialized && NativeSubId==1 && !Finished ? 3 : 0;
     private static int BasePalette(bool lava) => lava ? 2 : 1;
     internal int NativeRenderOamFlags =>
-        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(NativeId,0, BasePalette(IsLava));
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(NativeId,NativeSubId, BasePalette(IsLava));
 
-    internal void InitializeNative(string assetRoot, Vector2 position, HazardType hazard, Action<int> playSound, int zHigh = 0)
+    internal void InitializeNative(string assetRoot, Vector2 position, HazardType hazard, Action<int> playSound, int zHigh = 0, int subId = 0)
     {
         AssetRoot = assetRoot;
         Position = position.Floor();
-        ZHigh = zHigh;
+        ZHigh = zHigh;NativeSubId=subId;
         IsLava = hazard == HazardType.Lava;
         Finished = false;
         Visible = false;
@@ -67,6 +72,7 @@ public partial class SplashEffect : FixedEffectNode2D
             Visible = false;
             return;
         }
+        if(NativeSubId==1)Visible=(((_frameCounter ?? throw new InvalidOperationException("Lava splash subtype1 requires native slot timing."))() ^ _slot)&1)==0;
         _frames++;
         QueueRedraw();
     }

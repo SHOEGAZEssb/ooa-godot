@@ -7,7 +7,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
     private WallmasterBehaviorProfile? _behaviorSourceCache;
-    private WallmasterBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Wallmaster;
+    private WallmasterBehaviorProfile _behavior => _behaviorSourceCache ??= WallmasterBehaviorProfile.For(AssetRoot);
     private WallmasterState _state;
     private int _counter;
     private int _zFixed;

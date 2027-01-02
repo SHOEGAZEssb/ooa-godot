@@ -21,8 +21,8 @@ internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random, Action<int> sound)
     {
-        if (record is not { Id: EnemyId.BladeTrap, SubId: 0 or 1 or 2 or 3 or 4 or 5 })
-            throw new ArgumentException("Blade trap requires imported $0e:$00-$05.", nameof(record));
+        if (record is not { Id: EnemyId.BladeTrap or EnemyId.FlameTrap, SubId: 0 or 1 or 2 or 3 or 4 or 5 })
+            throw new ArgumentException("Trap requires imported $0e or $2b, subtype $00-$05.", nameof(record));
         Record = record;
         _room = room;
         _random = random;
@@ -53,11 +53,12 @@ internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
                 int packed = (int)Position.Y;
                 _center = new((packed & 15) * 16 + 8, (packed & 0xf0) + 8);
                 _radius = (int)Position.X;
-                State = BladeTrapState.Waiting;
+                State = BladeTrapState.Circular;
                 Visible = true;
             }
             else if ((frameCounter & 1) == 0) Angle = (Angle + (Record.SubId == 3 ? 1 : -1)) & 0x1f;
-            Position = _center + MovementCircleArcOffset(_radius, Angle) + (Position - Position.Floor());
+            var point = _center + MovementCircleArcOffset(_radius, Angle);
+            Position = new Vector2(unchecked((byte)(int)point.X),unchecked((byte)(int)point.Y)) + (Position - Position.Floor());
             return;
         }
         switch (State)
@@ -173,8 +174,8 @@ internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
         return true;
     }
 
-    internal override bool TakeSwordHit(Vector2 _, int __) => AcceptArmoredSwordHit(28);
-    internal bool TakeSwitchHookHit() => AcceptArmoredSwordHit(20);
+    internal override bool TakeSwordHit(Vector2 _, int __) => Record.Id != EnemyId.FlameTrap && AcceptArmoredSwordHit(28);
+    internal bool TakeSwitchHookHit() => Record.Id != EnemyId.FlameTrap && AcceptArmoredSwordHit(20);
     internal override bool TakeBurnHit(int _) => false;
 }
 
@@ -182,6 +183,7 @@ internal enum BladeTrapState
 {
     Uninitialized = 0,
     Initializing = 8,
+    Circular = 8,
     Waiting = 9,
     Charging = 10,
     Retracting = 11,
