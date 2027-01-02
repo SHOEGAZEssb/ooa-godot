@@ -3,12 +3,15 @@ namespace Oracles;
 
 /// <summary>Native PART_LIGHTNING allocation and its shared effect handler.</summary>
 internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     private readonly LightningEffect _effect;
     private readonly bool _alwaysUpdate;
     public bool UpdatesDuringDialogue => _alwaysUpdate || State == 0;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => State == 0 && !Finished
+        ? PartGraphicsHeaders.For(((NpcCharacter)Node).AssetRoot).Get(PartId.Lightning) : null;
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     public Node2D Node { get; }
     public bool Finished => _effect.Finished;
