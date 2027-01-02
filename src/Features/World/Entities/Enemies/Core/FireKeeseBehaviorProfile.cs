@@ -8,6 +8,8 @@ internal sealed class FireKeeseBehaviorProfile
         static root => new Lazy<FireKeeseBehaviorProfile>(() => new(root))).Value;
 
     internal IReadOnlyList<int> ZOffsets { get; }
+    internal IReadOnlyList<int> GroundFlightSpeeds { get; } = [];
+    internal IReadOnlyList<int> GroundFlightFrequencies { get; } = [];
     internal int OrbitFrames { get; }
     internal int InitialZ { get; }
     internal int OrbitSpeed { get; }
@@ -62,6 +64,11 @@ internal sealed class FireKeeseBehaviorProfile
         UnlitDamage = -unchecked((sbyte)Read(nameof(UnlitDamage))) / 2;
         AngleMask = Read(nameof(AngleMask));
         ZOffsets = Array.AsReadOnly(Enumerable.Range(0, 6).Select(i => Read("DiveZ", i)).ToArray());
+        if (OracleAssetPack.GameFor(pack) == OracleGame.Seasons)
+        {
+            GroundFlightSpeeds = Array.AsReadOnly(Enumerable.Range(0, 8).Select(i => Read(nameof(GroundFlightSpeeds), i)).ToArray());
+            GroundFlightFrequencies = Array.AsReadOnly(Enumerable.Range(0, 8).Select(i => Read(nameof(GroundFlightFrequencies), i)).ToArray());
+        }
         if (values.Count != 0) throw new InvalidOperationException($"{table.Path}: unexpected Fire Keese operands.");
     }
 }

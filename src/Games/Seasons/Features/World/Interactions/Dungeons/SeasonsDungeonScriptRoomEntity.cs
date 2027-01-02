@@ -15,12 +15,14 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
     public override bool MemoryEquals(string binding, int value) => binding switch
     {
         "wActiveTriggers" => Owner.ActiveTriggers == value,
+        "wToggleBlocksState" => Owner.RuntimeState.ReadField("wToggleBlocksState") == value,
         _ => base.MemoryEquals(binding, value)
     };
 
     public override int ReadMemory(string binding) => binding switch
     {
         "$cfc1" => Owner.RuntimeState.ReadWramByte(0xcfc1),
+        "$49" => ScriptAngle,
         "wActiveTriggers" => Owner.ActiveTriggers,
         _ => base.ReadMemory(binding)
     };
@@ -64,6 +66,52 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
         }
         switch (handler)
         {
+            case "D8VerticalBridgeUnlockedByOrb":
+                SpawnSolvedBridge(new(0x3c, 12, 2));
+                break;
+            case "D8VerticalBridgeInLava":
+                SpawnSolvedBridge(new(0x7b, 14, 0));
+                break;
+            case "D8HorizontalBridgeByMoldorms":
+                SpawnSolvedBridge(new(0x88, 14, 3));
+                break;
+            case "D8armosCheckIfWillMove":
+                if (Owner.RuntimeState.ReadField("wLinkUsingItem1") != 0)
+                { SetScriptAngle(1); break; }
+                if ((Owner.FrameCounter & 1) != 0) break;
+                SetScriptDirection((ScriptDirection - 1) & 255);
+                if (ScriptDirection != 0) break;
+                if (Owner.TryAllocateEnemy(_ => new ArmosSpawnerRoomEntity(room, 0x27, 0xa0,
+                    Owner.Random, Owner.CanAllocateEnemies), 1) is not null)
+                {
+                    Owner.RuntimeState.SetField("wcca2", 0x45);
+                    OrRoomFlag(OracleSaveData.RoomFlag80);
+                    PlaySound(SoundId.SndSolvePuzzle);
+                }
+                SetScriptAngle(1);
+                break;
+            case "D8createFiresGoingOut":
+            case "D8createFiresGoingOut, $a0":
+                for (int tile = room.Layout.Length - 1; tile >= 0; tile--)
+                    if (room.Layout[tile] == 8)
+                        Owner.TryCreatePart(new LightableTorchSpawn(TorchState ?? throw UnsupportedCommand(handler), tile, 1, 0x30));
+                break;
+            case "D8setSpawnAtLavaHole":
+                int hole = Array.LastIndexOf(room.Layout, (byte)0xd0);
+                if (hole < 0) throw UnsupportedCommand(handler);
+                Vector2 center = OracleRoomData.MetatileCenter(hole);
+                SetActorCoordinates("DungeonScript", (int)center.Y, (int)center.X);
+                break;
+            case "D8SpawnLimitedFireKeese":
+                if (session.DisabledObjects != 0 || Owner.Entities<FireKeeseCharacter>().Count >= 4 ||
+                    Owner.Random.Next().Value < 0x40) break;
+                var fireKeeseSource = new EnemyCombatSourceDescriptor(room.AssetRoot, EnemyId.FireKeese, 1,
+                    ObjectCollisionDatabase.For(room.AssetRoot).EnemyMode(EnemyId.FireKeese), 0, 0, "scriptHelp.D8SpawnLimitedFireKeese");
+                Owner.TryAllocateEnemy(slot => common.CreateNativeEnemy(fireKeeseSource, room, ScriptPosition, $"FireKeese_{slot}"), 1);
+                break;
+            case "D8checkAllIceBlocksInPlace":
+                Owner.RuntimeState.SetWramByte(0xcfc1, (byte)(new[]{0x4d, 0x5d, 0x6d}.All(tile => room.GetPackedStorageMetatile((byte)tile) == 0x2f) ? 1 : 0));
+                break;
             case "D7spawnDarknutBridge":
                 PlaySound(SoundId.SndSolvePuzzle);
                 Owner.TryCreateBridgeSpawner(new(0x77, 8, 1));
@@ -180,6 +228,13 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
                 break;
             default: base.RunNativeHandler(handler); break;
         }
+    }
+
+    private void SpawnSolvedBridge(BridgeSpawnerSpawn bridge)
+    {
+        OrRoomFlag(OracleSaveData.RoomFlag80);
+        PlaySound(SoundId.SndSolvePuzzle);
+        Owner.TryCreateBridgeSpawner(bridge);
     }
 
     private void SpawnRandomRopes()

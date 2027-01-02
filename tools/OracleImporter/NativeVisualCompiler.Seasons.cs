@@ -421,6 +421,7 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x24, 2, 0x00, 0x01, 0x02, 0x03);
             EnemySet(0x33, 2, 0x00);
             EnemySet(0x37, 1, 0x00);
+            EnemySet(0x39, 4, 0x00, 0x01);
             EnemySet(0x38, 1, 0x00);
             EnemySet(0x4a, 4, 0x00, 0x01);
             EnemySet(0x0d, 8, 0x00, 0x01);
@@ -529,6 +530,11 @@ internal static partial class NativeIndexCompiler
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX,
                 F.Damage, F.Health, F.EffectValue, F.Animation, F.Animation);
             EnemySet(0x31, [0x00, 0x01, 0x02, 0x03], null, [0], [1]);
+
+            Table("effects/keese_fire", "sprite\ttile-base\tpalette\tframes\tradius\tdamage-quarters\tlink-invincibility\tlink-knockback\tshield-invincibility\tshield-knockback\tshield-sound\tanimation\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.EffectValue, F.EffectValue, F.Damage, F.EffectValue,
+                F.EffectValue, F.EffectValue, F.EffectValue, F.EffectValue, F.Animation, F.Source);
+            Row(Part(0x20), [null, "object_code/common/parts/fire.s:partCode20;collisionEffects.s:LINKDMG_00+LINKDMG_28+ENEMYDMG_34"], [new Pose(0, Format.Full)]);
 
             Table("effects/spiked_ball", "animation-index\tsprite\ttile-base\tpalette\tradius-y\tradius-x\tdamage-quarters\tanimation\tsource",
                 F.Selector, F.Sprite, F.Tiles, F.Palette, F.RadiusY, F.RadiusX, F.Damage, F.Animation, F.Source);

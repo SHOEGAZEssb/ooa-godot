@@ -652,6 +652,8 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsExplorersCryptGleeokRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsExplorersCryptArmosRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsExplorersCryptBoss, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldPuzzlesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSwordShieldFireKeeseRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothReturn, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveIronMaskRom, requiresRom: true, usesAgesFixture: false);

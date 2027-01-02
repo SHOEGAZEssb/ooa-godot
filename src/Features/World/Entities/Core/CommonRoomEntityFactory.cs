@@ -334,8 +334,16 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         return new StalfosBoneRoomEntity(bone);
     }
 
+    private IRoomEntity CreateKeeseFire(KeeseFireSpawn spawn)
+    {
+        var fire = new KeeseFirePart { Name = "KeeseFire", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+        fire.Initialize(AssetRoot, spawn.Position, spawn.ZHigh, owner.OnSoundRequested);
+        return new KeeseFireRoomEntity(fire);
+    }
+
     internal IRoomEntity? TryCreate(RoomEntitySpawn spawn, OracleRoomData room) => spawn switch
     {
+        KeeseFireSpawn fire => CreateKeeseFire(fire),
         SpikedBallSpawn ball => new SpikedBallRoomEntity(ball.Part, ball.Sound),
         VireProjectileSpawn shot => new VireProjectileRoomEntity(new VireProjectile(VireData.For(AssetRoot).Visual,
             room, owner.RuntimeState, shot, owner.ReadNativeEnemyHealth, owner.TryCreateVireProjectile, owner.PartSlots.CanAllocate,
@@ -855,7 +863,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler == EnemyHandlerKind.Pincer)
             return CreatePincer(room, position, handler.CombatSource(source, killableEnemyIndex));
         if (handler.Handler is EnemyHandlerKind.Tektite or EnemyHandlerKind.WaterTektite or EnemyHandlerKind.Piranha or
-            EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle or EnemyHandlerKind.LikeLike or EnemyHandlerKind.Leever)
+            EnemyHandlerKind.GopongaFlower or EnemyHandlerKind.SpikedBeetle or EnemyHandlerKind.LikeLike or EnemyHandlerKind.Leever or EnemyHandlerKind.FireKeese)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,
                 $"{handler.Handler}_{source.Order}_{instance}");
         if (handler.Handler == EnemyHandlerKind.BuzzBlob)
@@ -915,6 +923,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             source.Id == EnemyId.PodobooTower ? 0 : source.SubId) with { SubId = source.SubId };
         switch (source.Id)
         {
+            case EnemyId.FireKeese:
+                var fireKeese = new FireKeeseCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                fireKeese.Initialize(record, room, position, owner.Random);
+                return new FireKeeseRoomEntity(fireKeese, source, owner.OnSoundRequested, () => owner.PartSlotAvailable, () => owner.Random.Next().Value);
             case EnemyId.Leever:
                 var leever = new LeeverCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 leever.Initialize(record, room, position, owner.Random);

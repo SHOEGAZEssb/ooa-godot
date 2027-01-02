@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 194 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 51 ||
+            FailIf(native.Length != 195 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 50 ||
                 native.Single(entry => entry.Id == 0x06) is not { Handler: EnemyHandlerKind.Gleeok, CollisionMode: 0x8d, SupportsStandaloneConstruction: false } ||
                 native.Count(entry => entry.Handler == EnemyHandlerKind.PoeSister) != 4 ||
                 native.Where(entry => entry.Handler == EnemyHandlerKind.PoeSister).Any(entry => entry.CollisionMode != 0x46 || entry.SupportsStandaloneConstruction) ||

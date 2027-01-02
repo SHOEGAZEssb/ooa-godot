@@ -105,6 +105,7 @@ internal sealed partial class NativeRomAssets
         {
             ReadPrograms(6, Pointer(_symbols[directory], 6), 10, $"{directory}@dungeon06@platform");
             ReadPrograms(7, Pointer(_symbols[directory], 7), 6, $"{directory}@dungeon07@platform");
+            ReadPrograms(8, Pointer(_symbols[directory], 8), 4, $"{directory}@dungeon08@platform");
             // movingPlatform_loadScript indexes this table directly when wDungeonIndex is $ff.
             int outside = _symbols["movingPlatform_nonDungeonScriptTable"];
             ReadPrograms(0xff, outside, (_symbols[directory] - outside) / sizeof(ushort), "movingPlatform_nonDungeon");

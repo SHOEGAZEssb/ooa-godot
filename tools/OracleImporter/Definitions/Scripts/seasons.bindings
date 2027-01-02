@@ -177,6 +177,27 @@ use dungeonScripts:explorersCryptScript_4FiresRoom_2
 use dungeonScripts:explorersCrypt_poeBeaten as=explorersCryptScript_4FiresRoom_2
 use scripts2:explorersCrypt_firesGoingOut_2 as=explorersCryptScript_4FiresRoom_2
 
+use dungeonScripts:swordAndShieldMazeScript_verticalBridgeUnlockedByOrb
+use dungeonScripts:swordAndShieldMazeScript_verticalBridgeInLava
+use dungeonScripts:swordAndShieldMazeScript_armosBlockingStairs
+  at 1 actor=DungeonScript
+  at 3 handler=@literal group=Count2
+use commonScripts:stubScript as=swordAndShieldMazeScript_armosBlockingStairs
+use dungeonScripts:swordAndShieldMazeScript_7torchesAfterMiniboss
+use dungeonScripts:puzzelSolvedSpawnUpStaircase as=swordAndShieldMazeScript_7torchesAfterMiniboss
+  at 3 handler=WriteUpstairs
+use dungeonScripts:swordAndShieldMazeScript_spawnFireKeeseAtLavaHoles
+use dungeonScripts:swordAndShieldMazeScript_pushableIceBlocks
+  at 3 handler=@literal group=Count2
+  at 8 handler=WriteDownstairs
+use dungeonScripts:swordAndShieldMazeScript_horizontalBridgeByMoldorms
+use dungeonScripts:swordAndShieldMazeScript_tripleEyesByMiniboss
+use dungeonScripts:puzzelSolvedSpawnUpStaircase as=swordAndShieldMazeScript_tripleEyesByMiniboss
+  at 3 handler=WriteUpstairs
+use dungeonScripts:swordAndShieldMazeScript_tripleEyesNearStart
+use dungeonScripts:spawnChestAfterPuff as=swordAndShieldMazeScript_tripleEyesNearStart
+  at 3 handler=WriteChest
+
 table cutscenes/enemy_clear_chest_commands
 use commonScripts:createChestWhenNoEnemiesScript
   at 1 actor=Chest

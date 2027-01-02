@@ -14,6 +14,7 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
     protected LightableTorchState? TorchState => torches;
     protected Vector2 ScriptPosition => _state.Position;
     protected int ScriptAngle => _state[0x49];
+    protected int ScriptDirection => _state[0x48];
     internal int Counter2Alias => _state[Counter2];
     private NativeInteractionState _state = null!;
     private CutsceneCommandRunner _script = null!;
@@ -104,6 +105,15 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
         if (actor != "DungeonScript") throw UnsupportedCommand(actor);
         _state.Position = new(x, y);
     }
+
+    public override void WriteObjectByte(string actor, int address, int value)
+    {
+        if (actor != "DungeonScript" || address is not (0x48 or 0x49)) throw UnsupportedCommand(actor);
+        _state[address] = checked((byte)value);
+    }
+
+    protected void SetScriptDirection(int value) => _state[0x48] = checked((byte)value);
+    protected void SetScriptAngle(int value) => _state[0x49] = checked((byte)value);
 
     public override void RunNativeHandler(string handler)
     {

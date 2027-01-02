@@ -39,7 +39,7 @@ internal static partial class NativeIndexCompiler
             "fireKeese_moveToGround", "fireKeese_moveTowardCenterIfOutOfBounds", "fireKeese_state8@nextTile",
             "fireKeese_state8@torchFound", "fireKeese_state9@atTargetPosition", "fireKeese_stateA",
             "fireKeese_state_uninitialized", "fireKeese_subid0_stateB", "fireKeese_subid0_stateD",
-            "fireKeese_subid0_zOffsets", "fireballShooter_checkAllEnemiesKilled", "fireballShooter_state1",
+            "fireKeese_subid0_zOffsets", "fireKeese_subid1_speeds", "fireKeese_subid1_animFrequencies", "fireballShooter_checkAllEnemiesKilled", "fireballShooter_state1",
             "fireballShooter_state9", "fireballShooter_timingOffsets", "floormaster_stateA@zVals",
             "floormaster_updateZPosition@zVals", "galeSeedTryToWarpLink", "getChestData@chestNotFound",
             "ghini_chooseTargetPosition", "ghini_subid00@state8", "ghini_subid01@gotoStateC",
