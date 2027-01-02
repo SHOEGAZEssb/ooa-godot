@@ -1411,7 +1411,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					// dynamic items, including an unchecked Shooter angle write.
 					Bracelet?.AdvanceProjectile(player);
 				}
-				UpdateMagnetBalls(player, itemPassFrozen);
+				foreach (byte header in RunMagnetBallUpdates(player, itemPassFrozen)) yield return header;
 				using (var dusts = new RoomEntitySnapshot<PegasusDustRoomEntity>(_activeEntities))
 					foreach (var dust in dusts.Entities)
 						// ITEM_DUST changes substate, never state. updateItems treats
@@ -3605,17 +3605,23 @@ public sealed partial class RoomEntityManager : IDisposable
 		foreach (byte _ in RunScrollingObjectPass(player)) { }
 	}
 
-	private void UpdateMagnetBalls(Player player, bool frozen)
+	private IEnumerable<byte> RunMagnetBallUpdates(Player player, bool frozen)
 	{
-		if (_runtimeState.Game != OracleGame.Seasons) return;
+		if (_runtimeState.Game != OracleGame.Seasons) yield break;
 		using var balls = new RoomEntitySnapshot<MagnetBall>(_activeEntities);
-		foreach (var ball in balls.Entities) ball.UpdateItem(player, frozen);
+		foreach (var ball in balls.Entities)
+		{
+			// ITEM $dd owns the same resident header after its source interaction retires.
+			if (ball.PendingGraphicsHeader is byte header && ObjectGraphics.RequireForRoomObject(ball,header))
+				yield return header;
+			ball.UpdateItem(player, frozen);
+		}
 	}
 
 	private IEnumerable<byte> RunScrollingObjectPass(Player player)
 	{
 		// updateItems precedes the interactions which can allocate the reserved ball.
-		UpdateMagnetBalls(player, frozen: true);
+		foreach (byte header in RunMagnetBallUpdates(player, frozen: true)) yield return header;
 		var frame = new RoomEntityFrame(player, _enemyFrameCounter, false, null);
 		for (int phase = 0; phase < 3; phase++)
 		{
