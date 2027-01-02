@@ -237,6 +237,9 @@ public sealed partial class ValidationRoot
         // Clear all fixture parts instead of dispatching unsupported native
         // placeholder pages; the next two requests use the actual allocator.
         _entities.Clear();
+        // The isolated native reference above explicitly had the lightning header
+        // loaded; the clone must start from the same resident graphics state.
+        _entities.ObjectGraphics.Require(PartGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(PartId.Lightning));
         for (int part = 0; part < 16; part++)
             lightningReference.SetNativeByte(0xd0c0 + part * 0x100, 0);
         _runtimeState.SetField("wDisabledObjects", 0x80);

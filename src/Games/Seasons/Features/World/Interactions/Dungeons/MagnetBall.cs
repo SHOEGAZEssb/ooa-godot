@@ -81,7 +81,7 @@ internal sealed partial class MagnetBallSource : DungeonInteractionVisualEntity,
 }
 
 internal sealed partial class MagnetBall : DungeonInteractionVisualEntity, IRoomEntity, IRoomEntityLifetime,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     private const int Base = 0xdd00, Diameter = 16, Radius = 6, MaxMomentum = 0x40;
     internal static bool SlotOccupied(OracleRuntimeState memory) => memory.ReadWramByte(Base) != 0;
@@ -94,6 +94,9 @@ internal sealed partial class MagnetBall : DungeonInteractionVisualEntity, IRoom
     public bool Finished { get; private set; }
     public Node2D Node => this;
     private readonly byte[] _speeds = UnicornsCaveData.Shared.Values("itemCode29@magnetBallSpeeds", 8);
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Finished && !Visible
+        ? ItemGraphicsHeaders.For(AssetRoot).Get(ItemId.MagnetBall) : null;
 
     internal MagnetBall(SeasonsGameplaySession session, StaticObjectRecord source)
     {
@@ -210,8 +213,13 @@ internal sealed partial class MagnetBall : DungeonInteractionVisualEntity, IRoom
         }
         // itemCode29 scans every grounded enemy when ordinary collisions are disabled.
         if (!_collisionEnabled && !Finished)
-            foreach (var enemy in _session.Entities.Entities<EnemyCharacter>())
-                enemy.PreventPassingGroundObject(Position, Radius, Radius);
+            foreach (var slot in _session.Entities.EnemySlots.OccupiedSlots())
+            {
+                var enemy=slot.Entity;
+                if(enemy is IObjectCollisionHeightRoomEntity { CollisionZ: < 0 })continue;
+                if(enemy is INativeGroundObstacleTarget target)target.PreventPassingGroundObject(Position,Radius,Radius);
+                else if(enemy.PresentationNode is EnemyCharacter character)character.PreventPassingGroundObject(Position,Radius,Radius);
+            }
         Publish();
     }
 

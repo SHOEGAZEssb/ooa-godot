@@ -29,3 +29,10 @@ internal interface INativeEnemyCombatState : INativeEnemySlotIdentity
     int? NativeCollisionTypeByte { get; }
     int? NativeItemReactionByte { get; }
 }
+
+// Physical non-character enemies still participate in the native raw slot
+// obstacle scan, even with zero collision radii and no drawn sprite.
+internal interface INativeGroundObstacleTarget : IRoomEntity
+{
+    void PreventPassingGroundObject(Vector2 obstacle,int radiusY,int radiusX);
+}
