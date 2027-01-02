@@ -485,6 +485,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     // layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
+        { Id: 0x59, SubId: 0 } =>
+            static (factory,row,room) => new SeasonsLostWoodsSwordRoomEntity(factory.Session,factory.TalkNpcs,row,room),
         { Opcode: 1 or 2, Id: SeasonsInteractionId.Conveyor or InteractionId.MovingSideScrollPlatform } =>
             static (factory, row, _) => factory.CreateSidePlatform(row),
         { Opcode: 1 or 2, Id: InteractionId.DisappearingPlatform } =>

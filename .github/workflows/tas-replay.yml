@@ -43,7 +43,7 @@ jobs:
           - game: ages
             updates: 269495
           - game: seasons
-            updates: 202619
+            updates: 204000
     env:
       GAME: ${{ matrix.game }}
       UPDATES: ${{ matrix.updates }}

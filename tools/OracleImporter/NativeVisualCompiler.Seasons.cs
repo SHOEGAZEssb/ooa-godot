@@ -211,6 +211,7 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x82), 10);
             AnimationSet(Interaction(0x83), 1);
             AnimationSet(Interaction(0x84), 2);
+            AnimationSet(Interaction(0x59), 1);
             AnimationSet(Interaction(0x87), 5);
             AnimationSet(Interaction(0x89), 9, 8);
             AnimationSet(Interaction(0x8a), 13);
@@ -323,7 +324,8 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x81, 15);
             ActorSet(0x82, 1);
             ActorSet(0x83, 1);
-            ActorSet(0x84, [0x00, 0x01, 0x03, 0x07, 0x08]);
+            ActorSet(0x59, 2);
+            ActorSet(0x84, [0x00, 0x01, 0x03, 0x04, 0x07, 0x08]);
             ActorSet(0x87, "spr_maku_tree_2,spr_maku_tree_3", 1);
             ActorSet(0x89, 1);
             ActorSet(0x8a, 1);
