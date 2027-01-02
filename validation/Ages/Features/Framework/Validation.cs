@@ -594,6 +594,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsTalkNpcNativeUpdates, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronBoyRepeatingHopRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNpcInitializationTailsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsPirateCaptainAndSmithyRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTalkNpcBindings, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsIngoRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsWindmillRom, requiresRom: true, usesAgesFixture: false);

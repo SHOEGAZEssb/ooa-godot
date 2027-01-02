@@ -31,7 +31,7 @@ internal sealed class SeasonsPirateScriptHost : SeasonsTalkNpcScriptHost
             case "asm15 scriptHelp.headToPirateShip":
                 Session.Save.SetGlobalFlag(SeasonsGlobalFlag.PiratesLeftForShip);
                 Session.Transitions.RequestNativeFadeOutWarp(new(Session.Rooms.ActiveGroup, Session.RoomId, 0, 0,
-                    0, 1, 0x74, 0x83, 0, 2, DirectFadeOut: true, NativeSource: "scriptHelp.headToPirateShip"));
+                    0, 1, 0x74, 0x42, 0, 0, DirectFadeOut: true, NativeSource: "scriptHelp.headToPirateShip"));
                 Session.Sound.PlayNativeSound(SoundId.SndTeleport);
                 return;
         }

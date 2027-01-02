@@ -103,14 +103,14 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (id == 0x41)
         {
             WriteByte(0x7a, _session.Save.HasTreasure(TreasureId.Essence) && _session.Inventory.Essences >= 0x20 ? 1 : 0);
-            WriteByte(0x7b, !_session.Save.HasTreasure(0x4a) ? 0 : _session.Save.ReadField("wPirateBellState") == 0 ? 1 : 2);
+            WriteByte(0x7b, !_session.Save.HasTreasure(SeasonsTreasureId.PiratesBell) ? 0 : _session.Save.ReadField("wPirateBellState") == 0 ? 1 : 2);
             if (_session.Save.HasGlobalFlag(SeasonsGlobalFlag.PiratesLeftForShip)) { Delete(); return false; }
         }
         if (id == 0xa4)
         {
             SetHighTextIndex(0x3b);
             WriteByte(0x49, 4);
-            WriteByte(0x7f, _session.Save.HasTreasure(0x4a) && _session.Save.ReadField("wPirateBellState") == 0 ? 1 :
+            WriteByte(0x7f, _session.Save.HasTreasure(SeasonsTreasureId.PiratesBell) && _session.Save.ReadField("wPirateBellState") == 0 ? 1 :
                 _session.Save.HasTreasure(SeasonsTreasureId.HardOre) ? 2 : _session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame) ? 3 : 0);
         }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);

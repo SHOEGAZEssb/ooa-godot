@@ -743,11 +743,12 @@ public sealed partial class ValidationRoot
             1:84 2a08,2a09,2a06,2a07,2a04,2a05,2a02,2a03,2a00,2a01
             1:85 c200,2403
             1:86 2400
-            1:8a 4201,b804
+            1:8a 4100,4201,b804
             1:8b 4200,4007
             1:8e 3004,3005
             1:91 e500,e501
             1:96 3023
+            1:97 a400
             1:9d 8a00,8a02,8a03
             1:9e 3002,3003
             1:9f 3900,3901,3902,3903,3904
@@ -814,7 +815,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=177,$"Expected 177 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=179,$"Expected 179 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }
@@ -1070,6 +1071,40 @@ public sealed partial class ValidationRoot
                 if (previous == 0 && expectedZ < 0) takeoffs++;
             }
             FailIf(takeoffs < 3, "The original boy must repeatedly jump, not merely complete one arc.");
+        });
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsPirateCaptainAndSmithyRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var session = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            foreach (int essences in new[] { 0x1f, 0x3f })
+            foreach (int bell in new[] { -1, 0, 1 })
+            {
+                session.Save.SetGlobalFlag(SeasonsGlobalFlag.PiratesLeftForShip, false);
+                session.Save.WriteField("wEssencesObtained", (byte)essences);
+                session.Save.WriteField("wObtainedTreasureFlags", 1, 8);
+                session.Inventory.LoseTreasure(SeasonsTreasureId.PiratesBell);
+                if (bell >= 0) session.Inventory.GiveTreasure(SeasonsTreasureId.PiratesBell, bell);
+                foreach (var (room, id, address) in new[] { (0x8a,0x41,0x706b), (0x97,0xa4,0x7039) })
+                {
+                    EnterSeasonsNpcRoom(session, 1, room);
+                    var actor = session.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(n => n.Npc.Record.Id == id && n.Npc.Record.SubId == 0);
+                    var native = new BraceletRom(session.Room, session.Link.Position, 0, session.Inventory.ActiveRing, game:OracleGame.Seasons);
+                    native.LoadSave(session.Save);
+                    native[0xcc49] = 1; native[0xcc4c] = (byte)room; native[0xcd00] = 1;
+                    native.ParseObjectAddress(address);
+                    int slot = Enumerable.Range(0,16).Select(i => 0xd040 + i * 256).Single(a => native[a] != 0 && native[a + 1] == id && native[a + 2] == 0);
+                    app.Step(1, Vector2.Zero, batched:batched);
+                    native.AdvanceInteractions(session.FrameCounter);
+                    foreach (int offset in id == 0x41 ? new[] { 0x7a,0x7b,0x73 } : new[] {0x7f,0x73})
+                        FailIf(actor.ReadByte(offset) != native[slot + offset - 0x40],
+                            $"Seasons pirate $1:{room:x2}, essence {essences:x2}, bell {bell}, field {offset:x2}: {actor.ReadByte(offset):x2}/{native[slot+offset-0x40]:x2}.");
+                }
+            }
         });
     }
 
