@@ -192,6 +192,31 @@ public sealed partial class ValidationRoot
                         actor.NativeRenderOamFlags(EnemyId.Armos, 0) != native[child + 0x1c],
                         $"{game}: Armos blue={blue} flash on visit {visit + 1} differs from ROM.");
                 }
+                if (game == OracleGame.Seasons)
+                {
+                    // The L2 Boomerang uses the native $2b damage-and-stun row,
+                    // even when an activated red Armos resists ordinary swords.
+                    var boomerang = new BoomerangItem(memory, room, actor.Position, ObjectAngle.Right,
+                        0, () => 2, world.OnSoundRequested, (_, _) => { }, subId: 1, breakTile: _ => { });
+                    try
+                    {
+                        boomerang.UpdateFrame(link.Position, link.Position, 0);
+                        native.CheckDeclaredItemCollision(boomerang.CollisionType, boomerang.Damage,
+                            boomerang.Position, boomerang.ZHigh, (byte)(boomerang.CollisionBounds.Size.X / 2), ItemId.Boomerang);
+                        var response = ((IBoomerangCollisionRoomEntity)world.EnemySlots.Resolve(1)!).ApplyBoomerangCollision(boomerang, []);
+                        FailIf(!response.Contact || !response.Returns || actor.Health != native[child + 0x29] ||
+                            actor.InvincibilityCounter != native[child + 0x2b] || actor.StunCounter != native[child + 0x2e] || actor.NativeHitPending,
+                            $"{game}: native $2b boomerang status differs for blue={blue}.");
+                        for (int visit = 0; visit < 242; visit++)
+                        {
+                            Step();
+                            FailIf(actor.StunCounter != native[child + 0x2e] || actor.InvincibilityCounter != native[child + 0x2b] ||
+                                (int)actor.State != native[child + 4] || actor.Position != new Vector2(native.Word(child + 0x0c), native.Word(child + 0x0a)) / 256,
+                                $"{game}: native $2b stun visit {visit + 1} differs for blue={blue}.");
+                        }
+                    }
+                    finally { boomerang.Free(); }
+                }
                 // Isolate the source enemyDie boundary after real activation.
                 // The native child's health is exhausted on the next visit.
                 actor.Health = 0; actor.KillFromParent();

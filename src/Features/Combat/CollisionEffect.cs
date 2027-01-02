@@ -68,6 +68,8 @@ public static class CollisionEffect
     public const int PegasusSeed = 0x28;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_GALE_SEED
     public const int GaleSeed = 0x29;
+    // COLLISIONEFFECT_2b: damage and stun without a JUST_HIT or recoil latch.
+    public const int MagicBoomerang = 0x2b;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_2d
     public const int Effect2d = 0x2d;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_SWITCH_HOOK

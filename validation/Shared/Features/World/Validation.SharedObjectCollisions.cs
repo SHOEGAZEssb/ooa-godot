@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                     $"{game}: native LINKDMG ${index*4:x2} contact invincibility/recoil differs.");
             }
             foreach (var (type, row) in new[] { (0x24, status.BoomerangStun), (0x28, status.BoomerangDeflection),
-                (0x2c, status.Ember), (0x38, status.Pegasus) })
+                (0x2c, status.Ember), (0x38, status.Pegasus), (0x3c, status.MagicBoomerang) })
             {
                 int address = damageTable + type;
                 FailIf(row.Flags != native.Table(address) || row.InvincibilityCounter != (sbyte)native.Table(address + 1) ||

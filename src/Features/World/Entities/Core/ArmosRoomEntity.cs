@@ -4,7 +4,8 @@ namespace Oracles;
 internal sealed class ArmosRoomEntity
     : CombatEnemyRoomEntityAdapter<ArmosCharacter>, IFixedRoomEntity,
         IItemCollisionHittableRoomEntity, ILinkSwordStateAwareRoomEntity,
-        ISwordAttackerKnockbackRoomEntity, IPostObjectLinkContactRoomEntity, IPostObjectMeleeCollisionRoomEntity
+        ISwordAttackerKnockbackRoomEntity, IPostObjectLinkContactRoomEntity, IPostObjectMeleeCollisionRoomEntity,
+        IBoomerangCollisionRoomEntity
 {
     private ArmoredSwordAttackerKnockbackProfile? _attackerKnockbackSourceCache;
     private ArmoredSwordAttackerKnockbackProfile _attackerKnockback => _attackerKnockbackSourceCache ??= BladeTrapDatabase.For(AssetRoot).ArmoredKnockback;
@@ -46,7 +47,7 @@ internal sealed class ArmosRoomEntity
 
     public void UpdateFrame(
         RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame.EnemyTarget ?? frame.Player.EnemyContactPosition);
+        ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame.EnemyTarget ?? frame.Player.EnemyContactPosition, frame.Counter);
 
     public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
     {
@@ -155,6 +156,19 @@ internal sealed class ArmosRoomEntity
                 collision, CollisionEffect.None, hitbox),
             _ => false
         };
+    }
+
+    public override BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns)
+    {
+        var data = ObjectCollisionDatabase.For(AssetRoot);
+        if (data.Effect(Entity.ActiveCollisionMode, item.CollisionType) != CollisionEffect.MagicBoomerang)
+            return base.ApplyBoomerangCollision(item, spawns);
+        if (!item.CollisionEnabled || GaleCaught || !data.EnemyEnabled(DimitriCollisionType, item.CollisionType) ||
+            !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, item.ZHigh, 7) ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, item.CollisionBounds) ||
+            !Entity.TakeMagicBoomerangHit(item.Damage)) return default;
+        CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
+        return new(true, true);
     }
 
     public override SeedHitResult ApplySeedHit(

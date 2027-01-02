@@ -88,7 +88,7 @@ internal sealed partial class NativeRomAssets
         Table("metadata/companion_collision_masks", rows.ToString());
 
         rows.Clear().Append("# damage-type\tflags\tinvincibility\tknockback\tstun\tsource\n");
-        foreach (int type in new[] { 0x24, 0x28, 0x2c, 0x38 })
+        foreach (int type in new[] { 0x24, 0x28, 0x2c, 0x38, 0x3c })
         {
             int p = _symbols[DamageTable] + type;
             rows.Append($"{type:x2}\t{_rom[p]:x2}\t{_rom[p+1]:x2}\t{_rom[p+2]:x2}\t{_rom[p+3]:x2}\t{DamageSource}{DamageTable}+{type:x2}\n");

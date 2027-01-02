@@ -18,6 +18,9 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
     private int _replacementTile;
     private int _counter;
     private int _angle;
+    private int _stunCounter;
+    internal int StunCounter => _stunCounter;
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     private ArmosState _state;
     private bool _linkContactPending;
 
@@ -28,6 +31,7 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
     internal int SpeedRaw => Blue ? _behavior.BlueSpeed : _behavior.SpeedRaw;
     internal int ActiveCollisionMode => Blue ? _behavior.BlueMode : _behavior.ActiveCollisionMode;
     internal bool StatueContactEnabled => _state is ArmosState.Waiting or ArmosState.Activating or ArmosState.Flickering;
+    internal override bool NativeCollisionEnabled => (InitializationPending || Health > 0) && base.NativeCollisionEnabled;
     internal override bool CollisionEnabled =>
         (_state is ArmosState.ChoosingDirection or ArmosState.Moving) &&
         base.CollisionEnabled;
@@ -65,7 +69,7 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
         _state = ArmosState.Uninitialized;
     }
 
-    internal void UpdateFrame(Vector2 target = default)
+    internal void UpdateFrame(Vector2 target = default, int frameCounter = 0)
     {
         if (IsDead)
             return;
@@ -78,6 +82,14 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
         if (!Blue && linkHit && _state == ArmosState.Waiting)
         {
             _state = ArmosState.Activating;
+            return;
+        }
+        if (!InitializationPending && Health == 0) { Finish(); return; }
+        if (_stunCounter != 0 && Health > 0)
+        {
+            int z = 0, speedZ = 0;
+            Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter, ref _stunCounter, ref z, ref speedZ);
+            QueueRedraw();
             return;
         }
         if (CheckHazards())
@@ -175,6 +187,18 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
     {
         _linkContactPending = true;
         DeferNativeHitStatus();
+    }
+
+    internal bool TakeMagicBoomerangHit(int damage)
+    {
+        if (!CollisionEnabled || NativeHitPending || InvincibilityCounter != 0) return false;
+        var profile = EnemyDamageStatusDatabase.Shared.MagicBoomerang;
+        // ENEMYDMG_3c sets damage, invincibility, and stun, but neither
+        // JUST_HIT nor knockback. Native standard update handles the stun.
+        Health = Math.Max(0, Health - Math.Max(0, damage));
+        InvincibilityCounter = profile.InvincibilityCounter;
+        ApplyBoomerangStun(profile.StunCounter);
+        return true;
     }
 
     internal bool TakeArmoredHit() => AcceptArmoredSwordHit(0x1c);
